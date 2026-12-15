@@ -1,0 +1,444 @@
+import {
+  getUser, login, logout, signup, handleAuthCallback, acceptInvite,
+  requestPasswordRecovery, updateUser, MissingIdentityError,
+} from '@netlify/identity'
+import { S, onChange, loadLocal, clearLocal, pull, commit, setOwner, uploadLabel, deleteLabel, shrinkImage } from './store.js'
+import { nextView, nextBody, nextOrder, cellarView, tastedView, detailView, FKEYS, fval } from './views.js'
+import { importHandover } from './importer.js'
+import { TYPES, BODIES, esc, uid, today, scoreWord, fmtScore, aromasFor, huesFor, bodyOf, inStock } from './wine.js'
+import { I } from './icons.js'
+
+const $ = s => document.querySelector(s)
+const app = $('#app')
+const ui = { tab: 'next', status: 'in', type: '', q: '', country: '', region: '', grape: '', body: '', sort: 'added', group: '', taste: 'country', nextIdx: 0 }
+let user = null
+const W = id => S.doc.wines.find(w => w.id === id)
+
+// ---------- toast ----------
+let toastT
+function toast(msg, bad) {
+  const el = $('#toast')
+  el.textContent = msg
+  el.className = 'toast show' + (bad ? ' bad' : '')
+  clearTimeout(toastT)
+  toastT = setTimeout(() => el.classList.remove('show'), bad ? 4000 : 1800)
+}
+
+// ---------- sync status ----------
+function statusText() {
+  return { syncing: 'Syncing…', saving: 'Saving…', synced: 'Saved to your account', offline: 'Offline: saved on this device', error: 'Not saved yet: ' + S.error, signedout: 'Signed out' }[S.status] || ''
+}
+let lastStatus = ''
+onChange(() => {
+  const el = $('#sync')
+  if (el) { el.textContent = statusText(); el.className = 'sync ' + S.status }
+  if (S.status === 'error' && lastStatus !== 'error') toast('Could not save to your account. Will retry.', true)
+  if (S.status === 'signedout' && user) { user = null; render() }
+  lastStatus = S.status
+})
+
+// ---------- auth screens ----------
+function authView(mode = 'login', msg = '') {
+  const t = {
+    login: ['Sign in', 'Sign in'], signup: ['Create your account', 'Create account'],
+    forgot: ['Reset password', 'Email me a reset link'], reset: ['Choose a new password', 'Save password'],
+    invite: ['Welcome. Choose a password', 'Create account'],
+  }[mode]
+  app.innerHTML = `<main class="auth">
+    <div class="auth-glow"></div>
+    <div class="brand-big">MY CELLAR</div>
+    <p class="lead">Your bottles. Your palate.</p>
+    <form id="authForm" class="auth-card" data-mode="${mode}">
+      <h2 class="serif">${t[0]}</h2>
+      ${['login', 'signup', 'forgot'].includes(mode) ? '<label>Email<input name="email" type="email" autocomplete="email" required></label>' : ''}
+      ${mode !== 'forgot' ? `<label>Password<input name="password" type="password" minlength="6" autocomplete="${mode === 'login' ? 'current-password' : 'new-password'}" required></label>` : ''}
+      <div class="auth-msg ${msg.startsWith('!') ? 'bad' : ''}">${esc(msg.replace(/^!/, ''))}</div>
+      <button class="btn wide" type="submit">${t[1]}</button>
+      <div class="auth-links">
+        ${mode === 'login' ? '<a href="#" data-auth="forgot">Forgot password?</a><a href="#" data-auth="signup">Create account</a>' : ''}
+        ${mode === 'signup' || mode === 'forgot' ? '<a href="#" data-auth="login">Back to sign in</a>' : ''}
+      </div>
+    </form></main>`
+}
+
+let pendingToken = null
+async function onAuthSubmit(form) {
+  const d = Object.fromEntries(new FormData(form))
+  const mode = form.dataset.mode
+  const btn = form.querySelector('button[type=submit]')
+  btn.disabled = true
+  try {
+    if (mode === 'login') user = await login(d.email, d.password)
+    else if (mode === 'signup') {
+      const u = await signup(d.email, d.password)
+      if (u && u.confirmedAt) user = u
+      else return authView('login', 'Check your email to confirm your account, then sign in.')
+    } else if (mode === 'forgot') {
+      await requestPasswordRecovery(d.email)
+      return authView('login', 'If that email has an account, a reset link is on its way.')
+    } else if (mode === 'reset') { await updateUser({ password: d.password }); user = await getUser() }
+    else if (mode === 'invite') user = await acceptInvite(pendingToken, d.password)
+    await start()
+  } catch (e) {
+    btn.disabled = false
+    const m = e instanceof MissingIdentityError ? 'Sign-in is not switched on for this site yet (Netlify Identity).'
+      : /429/.test(String(e.status || e.message)) ? 'Too many emails sent. Wait 15 minutes and check your inbox.'
+        : e.message || String(e)
+    form.querySelector('.auth-msg').textContent = m
+    form.querySelector('.auth-msg').classList.add('bad')
+  }
+}
+
+// ---------- app shell ----------
+const TABS = [['next', 'Next', I.clock], ['cellar', 'Cellar', I.box], ['tasted', 'Tasted', I.star]]
+function render() {
+  if (!user) return authView()
+  document.body.dataset.tab = ui.tab
+  const keepQ = document.activeElement?.id === 'fQ'
+  const scrollY = window.scrollY
+  const view = ui.tab === 'cellar' ? cellarView(S.doc, ui) : ui.tab === 'tasted' ? tastedView(S.doc, ui) : nextView(S.doc, ui.nextIdx)
+  app.innerHTML = `<main class="screen">${view}<div class="sync ${S.status}" id="sync">${statusText()}</div></main>
+    <nav class="tabbar"><div class="tabs">${TABS.map(([k, l, ic]) => `<button data-tab="${k}" class="${ui.tab === k ? 'on' : ''}">${ic}<span>${l}</span></button>`).join('')}</div>
+    <button class="fab" data-act="add" aria-label="Add a bottle">${I.plus}</button></nav>`
+  if (keepQ) { const q = $('#fQ'); q.focus(); q.setSelectionRange(q.value.length, q.value.length); window.scrollTo(0, scrollY) }
+  if (ui.tab === 'next') wireCarousel()
+}
+
+function wireCarousel() {
+  const car = $('#car'); if (!car) return
+  const list = nextOrder(S.doc.wines)
+  if (ui.nextIdx) car.scrollLeft = ui.nextIdx * car.clientWidth
+  let t
+  car.addEventListener('scroll', () => {
+    clearTimeout(t)
+    t = setTimeout(() => {
+      const i = Math.round(car.scrollLeft / car.clientWidth)
+      if (i === ui.nextIdx || !list[i]) return
+      ui.nextIdx = i
+      document.querySelectorAll('.pager i').forEach((d, n) => d.classList.toggle('on', n === i))
+      $('#nextBody').innerHTML = nextBody(list[i])
+    }, 90)
+  }, { passive: true })
+}
+
+// ---------- sheets (full-screen panels) ----------
+const stack = []
+function openSheet(html, cls = '', onMount) {
+  const el = document.createElement('div')
+  el.className = 'sheet ' + cls
+  el.innerHTML = `<div class="sheet-in">${html}</div>`
+  document.body.appendChild(el)
+  document.body.classList.add('locked')
+  stack.push({ el, onMount })
+  requestAnimationFrame(() => el.classList.add('open'))
+  onMount?.(el)
+  return el
+}
+function closeSheet() {
+  const s = stack.pop(); if (!s) return
+  s.el.classList.remove('open')
+  setTimeout(() => s.el.remove(), 260)
+  if (!stack.length) document.body.classList.remove('locked')
+}
+function closeAll() { while (stack.length) closeSheet() }
+function refreshDetail() {
+  const top = stack[stack.length - 1]
+  if (top?.el.classList.contains('detail-sheet')) {
+    const w = W(top.el.dataset.id)
+    if (!w) return closeSheet()
+    const sc = top.el.scrollTop
+    top.el.querySelector('.sheet-in').innerHTML = detailView(w, S.doc)
+    top.el.scrollTop = sc
+    wireScore(top.el, w)
+  }
+}
+
+function openDetail(id) {
+  const w = W(id); if (!w) return
+  const el = openSheet(detailView(w, S.doc), 'detail-sheet', el => wireScore(el, w))
+  el.dataset.id = id
+}
+
+function wireScore(el, w) {
+  const r = el.querySelector('#scoreR'); if (!r) return
+  let t
+  r.addEventListener('input', () => {
+    const v = +r.value
+    r.style.setProperty('--p', v * 10 + '%')
+    el.querySelector('#scoreN').textContent = fmtScore(v)
+    el.querySelector('#scoreW').textContent = scoreWord(v)
+    el.querySelector('#sv').textContent = ''
+    clearTimeout(t)
+    t = setTimeout(() => {
+      w.rating = v; w.u = Date.now(); commit(); render()
+      el.querySelector('#sv').textContent = 'Saved ✓'
+    }, 400)
+  })
+}
+
+// ----- tasting session -----
+function tastingSession(id) {
+  const w = W(id); if (!w) return
+  const hues = huesFor(w.type), aromas = aromasFor(w.type)
+  const st = { step: 1, hue: hues[1][0], hueC: hues[1][1], aromas: new Set(), tannin: 50, acidity: 50, body: { Light: 25, Medium: 50, Full: 80 }[bodyOf(w)], finish: 50, score: w.rating || 0, notes: '', d: today() }
+  const red = w.type === 'Red'
+  const sliders = [
+    ...(red ? [['tannin', 'Smooth', 'Tannins', 'Grippy']] : []),
+    ['acidity', 'Flat', 'Acidity', 'Crisp'], ['body', 'Light', 'Body', 'Full'], ['finish', 'Short', 'Finish', 'Long'],
+  ]
+  const STEPS = ['Appearance', 'Aroma', 'Palate', 'Verdict']
+  const html = () => `<div class="taste">
+    <div class="t-top"><button class="icon-btn" data-close aria-label="Close">${I.close}</button>
+      <div class="t-step"><div class="kicker gold">Step ${st.step} of 4</div><div class="serif t-title">${STEPS[st.step - 1]}</div></div></div>
+    <div class="prog"><i style="width:${st.step * 25}%"></i></div>
+    <div class="t-wine">${esc(w.name)}${w.vintage ? ' ' + w.vintage : ''}<small>${esc(w.producer || '')}</small></div>
+    ${st.step === 1 ? `<div class="kicker center gold">Appearance &amp; hue</div>
+      <div class="hue-row"><span>${esc(hues[0][0])}</span><div class="hue" style="--h:${st.hueC}"></div><span>${esc(hues[hues.length - 1][0])}</span></div>
+      <div class="swatches">${hues.map(([n, c]) => `<button data-hue="${esc(n)}" data-c="${c}" class="${st.hue === n ? 'on' : ''}" style="--h:${c}"><i></i>${esc(n)}</button>`).join('')}</div>
+      <p class="hint">Tilt the glass and look at the colour at the core and the rim…</p>` : ''}
+    ${st.step === 2 ? `<div class="kicker gold">Aroma profile <span class="muted">Select all that apply</span></div>
+      <div class="chips wrap" id="aro">${aromas.map(a => `<button data-aroma="${esc(a)}" class="${st.aromas.has(a) ? 'on' : ''}">${esc(a)}</button>`).join('')}
+      ${[...st.aromas].filter(a => !aromas.includes(a)).map(a => `<button data-aroma="${esc(a)}" class="on">${esc(a)}</button>`).join('')}</div>
+      <form id="aroAdd" class="inline-add"><input name="a" placeholder="Add your own (e.g. fennel)" maxlength="30"><button class="btn ghost small">Add</button></form>` : ''}
+    ${st.step === 3 ? `<div class="kicker gold">Palate &amp; structure</div>${sliders.map(([k, a, m, b]) => `<div class="pal">
+      <div class="pal-l"><span>${a}</span><b>${m}</b><span>${b}</span></div>
+      <input type="range" class="rng gold" min="0" max="100" value="${st[k]}" data-pal="${k}" style="--p:${st[k]}%"></div>`).join('')}` : ''}
+    ${st.step === 4 ? `<div class="kicker gold center">Your score</div>
+      <div class="score-big center"><b id="tsN">${fmtScore(st.score)}</b><span id="tsW">${scoreWord(st.score)}</span></div>
+      <input type="range" class="rng" id="tsR" min="0" max="10" step="0.5" value="${st.score}" style="--p:${st.score * 10}%" aria-label="Score from 0 to 10">
+      <div class="rng-l"><span>0</span><span>5</span><span>10</span></div>
+      <div class="kicker gold" style="margin-top:22px">Personal impressions</div>
+      <textarea id="tsNotes" class="cream-in" rows="4" placeholder="Write your notes here…">${esc(st.notes)}</textarea>
+      <label class="date-l">Date opened<input type="date" id="tsD" value="${st.d}" max="${today()}"></label>
+      ${inStock(w) ? `<p class="hint">${w.qty > 1 ? `${w.qty - 1} bottle${w.qty > 2 ? 's' : ''} will stay in your cellar.` : 'This is your last bottle: it moves to Tasted.'}</p>` : ''}` : ''}
+    <div class="t-nav">${st.step > 1 ? '<button class="btn ghost" data-tstep="-1">Back</button>' : '<span></span>'}
+      ${st.step < 4 ? `<button class="link" data-tstep="4">Skip to score</button><button class="btn" data-tstep="1">Next</button>` : '<button class="btn" data-tsave>Save tasting</button>'}</div>
+  </div>`
+  const el = openSheet(html(), 'taste-sheet')
+  const redraw = () => { el.querySelector('.sheet-in').innerHTML = html(); el.scrollTop = 0 }
+  el.addEventListener('click', e => {
+    const t = e.target
+    const h = t.closest('[data-hue]'); if (h) { st.hue = h.dataset.hue; st.hueC = h.dataset.c; redraw(); return }
+    const a = t.closest('[data-aroma]'); if (a) { const v = a.dataset.aroma; st.aromas.has(v) ? st.aromas.delete(v) : st.aromas.add(v); a.classList.toggle('on'); return }
+    const s = t.closest('[data-tstep]'); if (s) {
+      if (st.step === 4) { st.notes = el.querySelector('#tsNotes')?.value || st.notes }
+      const v = +s.dataset.tstep; st.step = v === 4 ? 4 : Math.min(4, Math.max(1, st.step + v)); redraw(); return
+    }
+    if (t.closest('[data-tsave]')) {
+      st.notes = el.querySelector('#tsNotes').value.trim()
+      st.d = el.querySelector('#tsD').value || today()
+      if (inStock(w)) w.qty -= 1
+      w.consumed = (w.consumed || 0) + 1
+      if (!w.lastDrunk || st.d >= w.lastDrunk) w.lastDrunk = st.d
+      w.tastings = [...(w.tastings || []), { d: st.d, hue: st.hue, aromas: [...st.aromas], tannin: red ? st.tannin : undefined, acidity: st.acidity, body: st.body, finish: st.finish, score: st.score, notes: st.notes }]
+      if (st.score > 0) w.rating = st.score
+      if (st.notes) w.notes = st.notes
+      w.u = Date.now()
+      commit()
+      closeAll()
+      ui.tab = 'tasted'; ui.nextIdx = 0; render(); window.scrollTo(0, 0)
+      toast(st.score > 0 ? `Saved: ${fmtScore(st.score)} · ${scoreWord(st.score)}` : 'Tasting saved ✓')
+    }
+  })
+  el.addEventListener('input', e => {
+    const t = e.target
+    if (t.dataset.pal) { st[t.dataset.pal] = +t.value; t.style.setProperty('--p', t.value + '%') }
+    if (t.id === 'tsR') { st.score = +t.value; t.style.setProperty('--p', st.score * 10 + '%'); el.querySelector('#tsN').textContent = fmtScore(st.score); el.querySelector('#tsW').textContent = scoreWord(st.score) }
+  })
+  el.addEventListener('submit', e => {
+    if (e.target.id !== 'aroAdd') return
+    e.preventDefault()
+    const v = e.target.a.value.trim(); if (!v) return
+    st.aromas.add(v[0].toUpperCase() + v.slice(1)); redraw()
+  })
+}
+
+// ----- add / edit -----
+function wineForm(id) {
+  const w = id ? W(id) : { type: 'Red', qty: 1 }
+  const opts = k => [...new Set(S.doc.wines.map(x => x[k]).filter(Boolean))].sort()
+  const f = (k, l, t = 'text', x = '') => `<label class="${x}">${l}<input name="${k}" type="${t}" value="${esc(w[k] ?? '')}" ${t === 'number' ? 'inputmode="decimal" step="any" min="0"' : ''} ${['country', 'region', 'grape', 'producer'].includes(k) ? `list="dl-${k}"` : ''}></label>`
+  const el = openSheet(`<form class="form" id="wf">
+    <div class="t-top"><button type="button" class="icon-btn" data-close aria-label="Close">${I.close}</button><div class="serif t-title">${id ? 'Edit wine' : 'Add a bottle'}</div></div>
+    ${f('name', 'Wine name', 'text', 'full')}${f('producer', 'Producer', 'text', 'full')}
+    ${f('vintage', 'Vintage', 'number')}
+    <label>Type<select name="type">${TYPES.map(t => `<option ${w.type === t ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
+    ${f('grape', 'Grape(s)', 'text', 'full')}${f('country', 'Country')}${f('region', 'Region')}
+    <label>Body<select name="body"><option value="">Auto (${bodyOf({ ...w, grape: w.grape || '', name: w.name || '', region: w.region || '', producer: w.producer || '' })})</option>${BODIES.map(b => `<option ${w.body === b ? 'selected' : ''}>${b}</option>`).join('')}</select></label>
+    ${f('price', 'Price per bottle', 'number')}
+    ${f('qty', 'Bottles in stock', 'number')}
+    <span></span>
+    ${f('drinkFrom', 'Drink from (year)', 'number')}${f('drinkBy', 'Drink by (year)', 'number')}
+    <label class="full">Your notes<textarea name="notes" rows="3">${esc(w.notes || '')}</textarea></label>
+    ${['country', 'region', 'grape', 'producer'].map(k => `<datalist id="dl-${k}">${opts(k).map(o => `<option value="${esc(o)}">`).join('')}</datalist>`).join('')}
+    <div class="form-acts full">${id ? `<button type="button" class="btn ghost danger" id="del">${I.trash} Delete</button>` : ''}<button class="btn wide" type="submit">${id ? 'Save' : 'Add to cellar'}</button></div>
+  </form>`, 'form-sheet')
+  el.querySelector('#del')?.addEventListener('click', () => {
+    if (!confirm(`Delete ${w.name}? This removes it everywhere.`)) return
+    S.doc.wines = S.doc.wines.filter(x => x.id !== id); S.doc.deleted.push(id)
+    if (w.label) deleteLabel(id).catch(() => {})
+    commit(); closeAll(); render(); toast('Deleted')
+  })
+  el.querySelector('#wf').addEventListener('submit', e => {
+    e.preventDefault()
+    const d = Object.fromEntries(new FormData(e.target))
+    if (!d.name.trim()) { e.target.name.focus(); return }
+    const clean = {
+      name: d.name.trim(), producer: d.producer.trim(), vintage: d.vintage ? +d.vintage : '', type: TYPES.includes(d.type) ? d.type : 'Red',
+      grape: d.grape.trim(), country: d.country.trim(), region: d.region.trim(), body: BODIES.includes(d.body) ? d.body : '',
+      price: +d.price || 0, qty: Math.max(0, Math.round(+d.qty || 0)), drinkFrom: d.drinkFrom ? +d.drinkFrom : '', drinkBy: d.drinkBy ? +d.drinkBy : '', notes: d.notes.trim(),
+    }
+    if (id) Object.assign(w, clean, { u: Date.now() })
+    else S.doc.wines.push({ id: uid(), consumed: 0, rating: 0, added: today(), ...clean, u: Date.now() })
+    commit(); closeSheet(); refreshDetail(); render()
+    toast(id ? 'Saved ✓' : 'Added to your cellar ✓')
+  })
+}
+
+function notesForm(id) {
+  const w = W(id)
+  const el = openSheet(`<form class="form" id="nf"><div class="t-top"><button type="button" class="icon-btn" data-close aria-label="Close">${I.close}</button><div class="serif t-title">Your notes</div></div>
+    <label class="full"><textarea name="notes" rows="7" class="cream-in" placeholder="What did you think?">${esc(w.notes || '')}</textarea></label>
+    <div class="form-acts full"><button class="btn wide">Save notes</button></div></form>`, 'form-sheet')
+  el.querySelector('#nf').addEventListener('submit', e => {
+    e.preventDefault(); w.notes = e.target.notes.value.trim(); w.u = Date.now(); commit(); closeSheet(); refreshDetail(); render()
+  })
+}
+
+// ----- filters -----
+function filtersSheet() {
+  const byStatus = S.doc.wines.filter(w => ui.status === 'all' || (ui.status === 'in' ? inStock(w) : w.consumed > 0))
+  const opts = k => { const v = [...new Set(byStatus.map(w => fval(w, k)).filter(Boolean))]; return k === 'body' ? BODIES.filter(x => v.includes(x)) : v.sort((a, b) => a.localeCompare(b)) }
+  const html = () => `<div class="form"><div class="t-top"><button class="icon-btn" data-close aria-label="Close">${I.close}</button><div class="serif t-title">Filter &amp; sort</div></div>
+    ${FKEYS.map(([k, l]) => `<label class="full">${l}<select data-f="${k}"><option value="">All</option>${opts(k).map(o => `<option ${ui[k] === o ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select></label>`).join('')}
+    <label class="full">Sort by<select data-f="sort">${[['added', 'Newest added'], ['ready', 'Drink soonest'], ['name', 'Name'], ['vintage', 'Vintage (oldest first)'], ['price', 'Price (highest first)'], ['score', 'Your score']].map(([k, l]) => `<option value="${k}" ${ui.sort === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+    <label class="full">Group by<select data-f="group"><option value="">No grouping</option>${FKEYS.map(([k, l]) => `<option value="${k}" ${ui.group === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+    <div class="form-acts full"><button class="btn ghost" data-act="clear">Clear all</button><button class="btn wide" data-close>Show ${'wines'}</button></div></div>`
+  const el = openSheet(html(), 'form-sheet small-sheet')
+  el.addEventListener('change', e => { const k = e.target.dataset.f; if (k) { ui[k] = e.target.value; render() } })
+}
+
+// ----- settings -----
+function settingsSheet() {
+  const el = openSheet(`<div class="form"><div class="t-top"><button class="icon-btn" data-close aria-label="Close">${I.close}</button><div class="serif t-title">Account</div></div>
+    <div class="card full acct"><span class="ic gold">${I.user}</span><div><b>${esc(user?.email || '')}</b><small class="sync ${S.status}" id="sync2">${statusText()}</small></div></div>
+    <label class="full">Your palate<textarea id="profile" rows="4" placeholder="What you like, so tips can be written for you">${esc(S.doc.profile || '')}</textarea></label>
+    <button class="btn ghost full left" data-act="import">${I.upload} Import from the old app</button>
+    <button class="btn ghost full left" data-act="export">${I.download} Download a backup</button>
+    <label class="btn ghost full left">${I.upload} Restore from a backup<input type="file" accept=".json,application/json" id="restore" hidden></label>
+    <div class="card full tip"><b>Use it like an app</b><small>iPhone: open in Safari, tap Share, then <i>Add to Home Screen</i>. Android: Chrome menu, then <i>Install app</i>.</small></div>
+    <button class="btn ghost full left danger" data-act="logout">${I.out} Sign out</button></div>`, 'form-sheet')
+  el.querySelector('#profile').addEventListener('change', e => { S.doc.profile = e.target.value.trim(); commit(); toast('Saved ✓') })
+  el.querySelector('#restore').addEventListener('change', async e => {
+    const f = e.target.files[0]; if (!f) return
+    try {
+      const d = JSON.parse(await f.text())
+      if (!Array.isArray(d.wines)) throw new Error('Not a My Cellar backup')
+      if (!confirm(`Replace your cellar with this backup (${d.wines.length} wines)?`)) return
+      S.doc = { ...S.doc, ...d, u: Date.now() }; S.doc.wines.forEach(w => { w.u = Date.now() }); commit(); closeAll(); render(); toast('Backup restored ✓')
+    } catch (err) { toast(err.message, true) }
+  })
+}
+
+function exportBackup() {
+  const blob = new Blob([JSON.stringify(S.doc, null, 1)], { type: 'application/json' })
+  const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: `my-cellar-backup-${today()}.json` })
+  a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000)
+}
+
+// ----- import -----
+function importSheet() {
+  const el = openSheet(`<div class="form"><div class="t-top"><button class="icon-btn" data-close aria-label="Close">${I.close}</button><div class="serif t-title">Import your old cellar</div></div>
+    <p class="full p">Pick the <b>wine-cellar-handover.zip</b> file (or the files inside it: <i>cellar3.json</i>, <i>ratings3.json</i>, <i>index.html</i> and the label photos). Everything goes to your private account.</p>
+    <label class="drop full" id="drop">${I.upload}<b>Choose the zip or files</b><small>or drop them here</small><input type="file" id="impFiles" multiple accept=".zip,.json,.html,image/*" hidden></label>
+    <div class="full imp-msg" id="impMsg"></div></div>`, 'form-sheet')
+  const run = async files => {
+    const msg = el.querySelector('#impMsg')
+    if (S.doc.wines.length && !confirm(`This replaces the ${S.doc.wines.length} wines you have now. Continue?`)) return
+    try {
+      const { doc, summary } = await importHandover([...files], t => { msg.textContent = t })
+      S.doc = doc; commit()
+      msg.innerHTML = `<div class="ok">${I.check}<div><b>Imported</b><small>${summary.wines} wines · ${summary.inStock} in stock · ${summary.drunk} bottles drunk · ${summary.scores} scores · ${summary.photos} label photos · ${summary.know} wine notes</small></div></div>`
+      ui.tab = 'next'; ui.nextIdx = 0; render()
+    } catch (e) { msg.innerHTML = `<span class="bad">${esc(e.message || e)}</span>` }
+  }
+  el.querySelector('#impFiles').addEventListener('change', e => e.target.files.length && run(e.target.files))
+  const drop = el.querySelector('#drop')
+  drop.addEventListener('dragover', e => { e.preventDefault(); drop.classList.add('over') })
+  drop.addEventListener('dragleave', () => drop.classList.remove('over'))
+  drop.addEventListener('drop', e => { e.preventDefault(); drop.classList.remove('over'); run(e.dataTransfer.files) })
+}
+
+function todoSheet() {
+  const list = S.doc.wines.filter(w => w.consumed > 0 && !(w.rating > 0))
+  openSheet(`<div class="form"><div class="t-top"><button class="icon-btn" data-close aria-label="Close">${I.close}</button><div class="serif t-title">To score</div></div>
+    <div class="card rows full">${list.map(w => `<button class="lrow" data-open="${esc(w.id)}"><span class="lmain"><b>${esc(w.name)}${w.vintage ? ' ' + w.vintage : ''}</b><small>${esc(w.producer || '')}</small></span><span class="lscore none">–</span></button>`).join('')}</div></div>`, 'form-sheet')
+}
+
+// ---------- events ----------
+document.addEventListener('click', e => {
+  const t = e.target
+  const authLink = t.closest('[data-auth]'); if (authLink) { e.preventDefault(); return authView(authLink.dataset.auth) }
+  if (t.closest('[data-close]')) return closeSheet()
+  const tab = t.closest('.tabs [data-tab]'); if (tab) { closeAll(); ui.tab = tab.dataset.tab; render(); window.scrollTo(0, 0); return }
+  const taste = t.closest('[data-taste]'); if (taste) return tastingSession(taste.dataset.taste)
+  const edit = t.closest('[data-edit]'); if (edit) return wineForm(edit.dataset.edit)
+  const notes = t.closest('[data-notes]'); if (notes) return notesForm(notes.dataset.notes)
+  const ab = t.closest('[data-addbottle]'); if (ab) {
+    const w = W(ab.dataset.addbottle); w.qty = (w.qty || 0) + 1; w.u = Date.now(); commit(); refreshDetail(); render(); return toast(`${w.qty} in your cellar ✓`)
+  }
+  const open = t.closest('[data-open]'); if (open && !t.closest('.photo-btn')) return openDetail(open.dataset.open)
+  const st = t.closest('#stSeg button'); if (st) { ui.status = st.dataset.k; ui.type = ''; return render() }
+  const ts = t.closest('#tasteSeg button'); if (ts) { ui.taste = ts.dataset.k; return render() }
+  const tc = t.closest('#typeChips button'); if (tc) { ui.type = tc.dataset.t; return render() }
+  const act = t.closest('[data-act]')?.dataset.act
+  if (act) e.preventDefault()
+  if (act === 'add') return wineForm()
+  if (act === 'filters') return filtersSheet()
+  if (act === 'settings') return settingsSheet()
+  if (act === 'import') return importSheet()
+  if (act === 'export') return exportBackup()
+  if (act === 'todo') return todoSheet()
+  if (act === 'clear') { FKEYS.forEach(([k]) => { ui[k] = '' }); ui.type = ''; ui.q = ''; ui.group = ''; closeAll(); return render() }
+  if (act === 'logout') { closeAll(); logout().catch(() => {}); clearLocal(); user = null; return render() }
+})
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && stack.length) closeSheet()
+  if (e.key === 'Enter' && e.target.matches?.('.wcard')) openDetail(e.target.dataset.open)
+})
+document.addEventListener('input', e => { if (e.target.id === 'fQ') { ui.q = e.target.value; render() } })
+document.addEventListener('submit', e => { if (e.target.id === 'authForm') { e.preventDefault(); onAuthSubmit(e.target) } })
+document.addEventListener('change', async e => {
+  const id = e.target.dataset?.photo; if (!id) return
+  const f = e.target.files[0]; if (!f) return
+  const w = W(id)
+  try {
+    toast('Uploading photo…')
+    await uploadLabel(id, await shrinkImage(f))
+    w.label = 1; w.u = Date.now(); commit(); refreshDetail(); render(); toast('Photo saved ✓')
+  } catch (err) { toast('Photo not saved: ' + err.message, true) }
+})
+
+// ---------- start ----------
+async function start() {
+  setOwner(user.id)
+  if (!loadLocal(user.id)) { clearLocal(); setOwner(user.id) }
+  render()
+  await pull()
+  render()
+}
+
+;(async function boot() {
+  try {
+    const cb = await handleAuthCallback()
+    if (cb?.type === 'invite' && cb.token) { pendingToken = cb.token; history.replaceState(null, '', '/'); return authView('invite') }
+    if (cb?.type === 'recovery') { history.replaceState(null, '', '/'); return authView('reset', 'Choose a new password for your account.') }
+    if (cb) history.replaceState(null, '', '/')
+  } catch (e) { authView('login', '!' + (e.message || 'That link has expired. Please sign in.')); return }
+  user = await getUser()
+  if (user) start(); else authView()
+})()
+
+if ('serviceWorker' in navigator && location.hostname !== 'localhost') {
+  window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}))
+}

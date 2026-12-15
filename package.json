@@ -1,0 +1,29 @@
+{
+  "name": "my-cellar",
+  "version": "1.0.0",
+  "description": "My Cellar: wine cellar, tastings and scores",
+  "scripts": {
+    "build": "node build.mjs"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Red-Cloud-Events/My-Cellar.git"
+  },
+  "author": "",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/Red-Cloud-Events/My-Cellar/issues"
+  },
+  "homepage": "https://github.com/Red-Cloud-Events/My-Cellar#readme",
+  "dependencies": {
+    "@netlify/blobs": "^11.1.13",
+    "@netlify/functions": "^7.0.0",
+    "@netlify/identity": "^2.0.1",
+    "fflate": "^0.8.4"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2"
+  },
+  "private": true,
+  "type": "module"
+}

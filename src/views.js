@@ -1,0 +1,316 @@
+// Screen templates. Each returns an HTML string.
+import {
+  TCOL, TYPES, BODIES, OLD_WORLD, esc, flag, money, inStock, sum, avg, bodyOf, readiness, windowOf,
+  spanText, scoreWord, fmtScore, dots, MONTHS, fmtDate, bottleSvg,
+} from './wine.js'
+import { REG, CEN, mapSvg, inMap } from './map.js'
+import { labelUrl, labelBust } from './store.js'
+import { I } from './icons.js'
+
+export const thumb = (w, cls = '') => w.label
+  ? `<img class="label-photo ${cls}" src="${labelUrl(w.id)}?v=${labelBust(w.id)}" alt="${esc(w.name)} label" loading="lazy" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'svg-fallback'}))">`
+  : bottleSvg(w, cls)
+
+const plural = (n, a, b = a + 's') => `${n} ${n === 1 ? a : b}`
+const typeWord = t => t === 'Rosé' ? 'rosé' : t.toLowerCase()
+
+// ---------- Drink next ----------
+export function nextOrder(wines) {
+  const st = wines.filter(inStock).map(w => ({ w, r: readiness(w) }))
+  const rank = r => r.state === 'past' ? 0 : r.state === 'soon' ? 1 : r.state === 'ready' ? 2 : 3
+  return st.sort((a, b) => rank(a.r) - rank(b.r) || (a.r.state === 'young' ? a.r.from - b.r.from : a.r.to - b.r.to) || a.w.name.localeCompare(b.w.name))
+}
+
+function windowCard(w, r) {
+  const y0 = Math.min(r.vintage, r.from - 1), y1 = Math.max(r.to + 1, new Date().getFullYear() + 1)
+  const pos = y => ((y - y0) / (y1 - y0)) * 100
+  const now = new Date(), nowY = now.getFullYear() + (now.getMonth() + now.getDate() / 31) / 12
+  const span = y1 - y0, step = span <= 6 ? 1 : span <= 12 ? 2 : span <= 24 ? 4 : 6
+  const ticks = []
+  for (let y = Math.ceil(y0 / step) * step; y <= y1; y += step) ticks.push(y)
+  return `<div class="card">
+    <div class="card-h"><span class="ic crimson">${I.clock}</span>Drinking window${r.estimated ? '<span class="est">estimate</span>' : ''}</div>
+    <div class="wbar">
+      <div class="track"></div>
+      <div class="range" style="left:${pos(r.from)}%;width:${pos(r.to + 1) - pos(r.from)}%"></div>
+      <div class="now" style="left:${Math.min(100, Math.max(0, pos(nowY)))}%"><span>Now</span></div>
+      ${ticks.map(y => `<div class="tick" style="left:${pos(y)}%"><span>${y}</span></div>`).join('')}
+    </div>
+    <div class="wfoot-txt">${r.from}–${r.to}${r.estimated ? ' · set your own in Edit' : ''}</div>
+  </div>`
+}
+
+export function readyLine(r) {
+  if (r.state === 'young') return { k: `Ready from ${r.from}`, cls: 'gold', ...spanText(r.days), pre: 'in' }
+  if (r.state === 'past') return { k: `Past its best since ${r.to}`, cls: 'crimson', ...spanText(r.days), pre: 'over' }
+  return { k: `Drink by Dec ${r.to}`, cls: 'crimson', ...spanText(r.days) }
+}
+
+export function nextView(doc, idx) {
+  const list = nextOrder(doc.wines)
+  if (!doc.wines.length) return onboarding()
+  if (!list.length) return `<section class="hero glow-crimson"><h1 class="title-center">Drink next</h1>
+    <div class="empty-hero">${I.glass}<h2 class="serif">Nothing in stock</h2><p>Add the bottles you buy and they'll queue up here, most urgent first.</p>
+    <button class="btn" data-act="add">${I.plus} Add a bottle</button></div></section>`
+  const i = Math.min(idx, list.length - 1)
+  return `<section class="hero glow-crimson">
+    <div class="hero-bar"><span></span><h1 class="title-center">Drink next</h1><button class="icon-btn" data-act="settings" aria-label="Account and settings">${I.user}</button></div>
+    <div class="carousel" id="car">${list.map(({ w }, n) => `
+      <div class="slide" data-open="${esc(w.id)}">
+        <div class="slide-bottle">${thumb(w, 'big')}</div>
+        <div class="slide-info"><div class="eyebrow">${n + 1} of ${list.length}</div>
+          <h2 class="serif">${esc(w.name)}</h2>
+          <div class="sl-sub">${esc([w.region, w.vintage].filter(Boolean).join(' '))}</div>
+          <div class="sl-meta">${esc(w.producer || '')}</div>
+          ${w.qty > 1 ? `<div class="sl-meta">${I.box}<span>${w.qty} bottles</span></div>` : ''}
+        </div></div>`).join('')}
+    </div>
+    ${list.length > 1 ? `<div class="pager">${list.map((_, n) => `<i class="${n === i ? 'on' : ''}"></i>`).join('')}</div>` : ''}
+  </section>
+  <section class="pad" id="nextBody">${nextBody(list[i])}</section>`
+}
+
+export function nextBody({ w, r }) {
+  const L = readyLine(r)
+  const k = w.know
+  return `<div class="kicker ${L.cls}">${esc(L.k)}</div>
+    <div class="bignum">${L.pre ? `<small>${L.pre}</small>` : ''}${L.n}<span>${L.u}</span></div>
+    ${windowCard(w, r)}
+    ${k?.n ? `<div class="card cream"><div class="cream-h">Tasting notes</div><p class="quote">“${esc(k.n)}”</p>
+      <div class="tags">${[w.type, bodyOf(w) + ' body', w.grape].filter(Boolean).map(t => `<span class="tag">${esc(t)}</span>`).join('')}</div></div>` : ''}
+    ${k?.t ? `<div class="card"><div class="card-h"><span class="ic gold">${I.spark}</span>For your palate</div><p class="p">${esc(k.t)}</p></div>` : ''}
+    <div class="row-btns"><button class="btn wide" data-taste="${esc(w.id)}">${I.glass} Open &amp; taste</button><button class="btn ghost" data-open="${esc(w.id)}">Details</button></div>`
+}
+
+function onboarding() {
+  return `<section class="hero glow-crimson onboard">
+    <div class="hero-bar"><span></span><span></span><button class="icon-btn" data-act="settings" aria-label="Account and settings">${I.user}</button></div>
+    <div class="brand-big">MY CELLAR</div>
+    <p class="lead">Welcome. Your cellar is empty.</p>
+    <div class="ob-cards">
+      <button class="ob" data-act="import"><span class="ic gold">${I.upload}</span><b>Bring over my old cellar</b><small>Upload the handover zip from the old app: wines, scores and label photos.</small></button>
+      <button class="ob" data-act="add"><span class="ic crimson">${I.plus}</span><b>Start fresh</b><small>Add your first bottle by hand.</small></button>
+    </div></section>`
+}
+
+// ---------- Cellar ----------
+export const FKEYS = [['country', 'Country'], ['region', 'Region'], ['grape', 'Grape'], ['body', 'Body']]
+export const fval = (w, k) => (k === 'body' ? bodyOf(w) : (w[k] || ''))
+
+export function filtered(doc, ui) {
+  const byStatus = doc.wines.filter(w => ui.status === 'all' || (ui.status === 'in' ? inStock(w) : w.consumed > 0))
+  const q = ui.q.trim().toLowerCase()
+  const L = byStatus.filter(w => (!ui.type || w.type === ui.type) && FKEYS.every(([k]) => !ui[k] || fval(w, k) === ui[k]) &&
+    (!q || [w.name, w.producer, w.grape, w.region, w.country, w.type, w.vintage, w.notes].join(' ').toLowerCase().includes(q)))
+  const sorts = {
+    added: (a, b) => (b.added || '').localeCompare(a.added || '') || a.name.localeCompare(b.name),
+    name: (a, b) => a.name.localeCompare(b.name),
+    vintage: (a, b) => (+a.vintage || 0) - (+b.vintage || 0),
+    price: (a, b) => (b.price || 0) - (a.price || 0),
+    score: (a, b) => (b.rating || 0) - (a.rating || 0),
+    ready: (a, b) => windowOf(a).to - windowOf(b).to,
+  }
+  L.sort(sorts[ui.sort] || sorts.added)
+  return { byStatus, L }
+}
+
+export function wineCard(w) {
+  const r = readiness(w)
+  const right = w.rating > 0
+    ? `${dots(w.rating)}<i class="word">${scoreWord(w.rating)}</i>`
+    : inStock(w)
+      ? `<span class="pill">${w.qty} in stock</span><i class="word">${r.state === 'young' ? 'Ready ' + r.from : r.state === 'past' ? 'Drink now' : r.state === 'soon' ? 'Drink soon' : 'Ready'}</i>`
+      : `<span class="pill dim">Not scored</span>`
+  return `<article class="wcard" data-open="${esc(w.id)}" tabindex="0">
+    <div class="thumb">${thumb(w)}</div>
+    <div class="wbody">
+      <div class="eyebrow gold">${esc([w.region || w.country, w.vintage].filter(Boolean).join(' • '))}</div>
+      <h3 class="serif">${esc(w.name)}</h3>
+      <div class="producer">${esc(w.producer || '')} ${flag(w.country)}</div>
+      <div class="wfoot">${right}</div>
+    </div>
+  </article>`
+}
+
+export function cellarView(doc, ui) {
+  const st = doc.wines.filter(inStock)
+  const n = sum(st, w => w.qty), val = sum(st, w => (w.price || 0) * w.qty)
+  const byT = TYPES.map(t => ({ t, n: sum(st.filter(w => w.type === t), w => w.qty) })).filter(x => x.n)
+  const tally = byT.flatMap(x => Array(x.n).fill(x.t)).slice(0, 36)
+  const { byStatus, L } = filtered(doc, ui)
+  const types = TYPES.filter(t => byStatus.some(w => w.type === t))
+  const nf = FKEYS.filter(([k]) => ui[k]).length + (ui.type ? 1 : 0) + (ui.q ? 1 : 0)
+  let body
+  if (!L.length) body = `<div class="empty">${ui.status === 'in' && !nf ? 'Nothing in stock right now.<br>Tap <b>+</b> to add a bottle.' : 'No wines match.'}</div>`
+  else if (ui.group) {
+    const g = {}
+    L.forEach(w => { const k = fval(w, ui.group) || 'Other'; (g[k] = g[k] || []).push(w) })
+    const keys = Object.keys(g).sort((x, y) => ui.group === 'body' ? BODIES.indexOf(x) - BODIES.indexOf(y) : g[y].length - g[x].length || x.localeCompare(y))
+    body = keys.map(k => `<h3 class="grp">${flag(k) ? flag(k) + ' ' : ''}${esc(k)}<span>${g[k].length}</span></h3>${g[k].map(wineCard).join('')}`).join('')
+  } else body = L.map(wineCard).join('')
+
+  return `<section class="hero glow-amber">
+    <div class="hero-bar"><h1 class="serif h-big">Cellar</h1><button class="icon-btn" data-act="filters" aria-label="Filters and sorting">${I.sliders}${FKEYS.some(([k]) => ui[k]) || ui.group ? '<i class="badge-dot"></i>' : ''}</button></div>
+    <div class="hero-split"><div>
+      <div class="kicker amber">In stock</div>
+      <div class="bignum">${n}<span>${n === 1 ? 'bottle' : 'bottles'}</span></div></div>
+      ${val ? `<div class="side-num"><div class="kicker dim">Value</div><div class="mid">${money(val, doc.currency)}</div></div>` : ''}
+    </div>
+    ${tally.length ? `<div class="tally">${tally.map(t => `<i style="--c:${TCOL[t]}"></i>`).join('')}${n > 36 ? `<b>+${n - 36}</b>` : ''}</div>
+    <div class="legend">${byT.map(x => `<span><i style="background:${TCOL[x.t]}"></i>${x.n} ${typeWord(x.t)}</span>`).join('')}</div>` : ''}
+  </section>
+  <section class="pad">
+    <div class="seg" id="stSeg">${[['in', 'In stock'], ['out', 'Tasted'], ['all', 'All']].map(([k, l]) => `<button data-k="${k}" class="${ui.status === k ? 'on' : ''}">${l}</button>`).join('')}</div>
+    <label class="search">${I.search}<input type="search" id="fQ" placeholder="Search collection, vintage, region…" value="${esc(ui.q)}" autocomplete="off"></label>
+    ${types.length > 1 ? `<div class="chips" id="typeChips"><button data-t="" class="${!ui.type ? 'on' : ''}">All wines</button>${types.map(t => `<button data-t="${t}" class="${ui.type === t ? 'on' : ''}">${t}</button>`).join('')}</div>` : ''}
+    <div class="count">${plural(L.length, 'wine')}${nf ? ` · <a href="#" data-act="clear">clear filters</a>` : ''}</div>
+    <div class="list">${body}</div>
+  </section>`
+}
+
+// ---------- Tasted ----------
+function group(list, key, val) {
+  const m = {}
+  list.forEach(w => { const k = (key === 'body' ? bodyOf(w) : w[key] || '').trim(); if (k) (m[k] = m[k] || []).push(w) })
+  return Object.entries(m).map(([k, ws]) => ({ k, ws, v: val(ws) }))
+}
+function bars(rows, fmt, colFn) {
+  if (!rows.length) return '<div class="muted small">Nothing yet.</div>'
+  const max = Math.max(...rows.map(r => r.v)) || 1
+  return rows.map(r => `<div class="bar"><span class="lbl">${flag(r.k) ? flag(r.k) + ' ' : ''}${esc(r.k)}</span><span class="track"><span class="fill" style="width:${Math.max(3, r.v / max * 100)}%;${colFn ? 'background:' + colFn(r.k) : ''}"></span></span><span class="v">${fmt(r)}</span></div>`).join('')
+}
+
+export function tastedView(doc, ui) {
+  const W = doc.wines.filter(w => w.consumed > 0)
+  if (!W.length) return `<section class="hero glow-plum"><div class="hero-bar"><h1 class="serif h-big">Tasted</h1><span></span></div>
+    <div class="empty-hero">${I.star}<h2 class="serif">No tastings yet</h2><p>Open a bottle from <b>Drink next</b> or your Cellar and it will appear here with your score.</p></div></section>`
+  const nb = w => w.consumed || 0
+  const bottles = sum(W, nb), R = W.filter(w => w.rating > 0), sumB = ws => sum(ws, nb)
+  const countries = new Set(W.map(w => w.country).filter(Boolean)), regions = new Set(W.map(w => w.region).filter(Boolean))
+  const oldB = sumB(W.filter(w => OLD_WORLD.includes(w.country))), op = Math.round(oldB / bottles * 100)
+  const topG = group(W, 'grape', sumB).sort((a, b) => b.v - a.v)[0], topR = group(W, 'region', sumB).sort((a, b) => b.v - a.v)[0]
+  const best = [...R].sort((a, b) => b.rating - a.rating)[0]
+  const gk = ui.taste
+
+  // months: last 12 including this one
+  const now = new Date()
+  const months = Array.from({ length: 12 }, (_, i) => { const d = new Date(now.getFullYear(), now.getMonth() - 11 + i, 1); return { key: d.toISOString().slice(0, 7), m: MONTHS[d.getMonth()][0], n: 0 } })
+  W.forEach(w => {
+    const ds = (w.tastings || []).map(t => t.d).filter(Boolean)
+    if (ds.length) ds.forEach(d => { const mo = months.find(x => x.key === d.slice(0, 7)); if (mo) mo.n++ })
+    else if (w.lastDrunk) { const mo = months.find(x => x.key === w.lastDrunk.slice(0, 7)); if (mo) mo.n += nb(w) }
+  })
+  const mm = Math.max(1, ...months.map(x => x.n)), cur = months[11].key
+
+  // map
+  const pm = {}, beyond = {}
+  W.forEach(w => {
+    const key = w.region || w.country; if (!key) return
+    const c = REG[w.region] || CEN[w.country]
+    if (inMap(c)) (pm[key] = pm[key] || { k: key, lon: c[0], lat: c[1], n: 0 }).n += nb(w)
+    else { const k = (w.region ? w.region + ', ' : '') + w.country; beyond[k] = (beyond[k] || 0) + nb(w) }
+  })
+
+  const hist = Array.from({ length: 10 }, (_, i) => R.filter(w => Math.max(1, Math.ceil(w.rating)) === i + 1).length), hm = Math.max(1, ...hist)
+  const loved = group(R, gk, ws => avg(ws.map(w => w.rating))).sort((a, b) => b.v - a.v).slice(0, 6)
+  const drank = group(W, gk, sumB).sort((a, b) => b.v - a.v).slice(0, 6)
+  const todo = W.filter(w => !(w.rating > 0))
+
+  // log grouped by month of last drink
+  const log = [...W].sort((a, b) => (b.lastDrunk || '').localeCompare(a.lastDrunk || ''))
+  const byMonth = {}
+  log.forEach(w => { const k = w.lastDrunk ? w.lastDrunk.slice(0, 7) : 'undated'; (byMonth[k] = byMonth[k] || []).push(w) })
+  const monthName = k => { if (k === 'undated') return 'Undated'; const [y, m] = k.split('-'); return `${['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][+m - 1]} ${y}` }
+
+  return `<section class="hero glow-plum">
+    <div class="hero-bar"><h1 class="serif h-big">Tasted</h1><span></span></div>
+    <div class="hero-split"><div><div class="kicker plum">Bottles drunk</div><div class="bignum">${bottles}<span>bottles</span></div></div>
+      ${R.length ? `<div class="side-num"><div class="kicker dim">Avg score</div><div class="mid">${avg(R.map(w => w.rating)).toFixed(1)}</div></div>` : ''}</div>
+    <p class="insight"><b>${op}%</b> Old World. Your go-to is <b>${esc(topR?.k || '–')}</b>${topG ? `, mostly <b>${esc(topG.k)}</b>` : ''}.${best ? ` Top score: <b>${esc(best.name)}</b> (${fmtScore(best.rating)}).` : ''}</p>
+  </section>
+  <section class="pad">
+    <div class="kpis">
+      <div class="kpi"><b>${W.length}</b><span>Wines</span></div>
+      <div class="kpi"><b>${countries.size}</b><span>Countries</span></div>
+      <div class="kpi"><b>${regions.size}</b><span>Regions</span></div>
+      <div class="kpi"><b>${R.length}</b><span>Scored</span></div>
+    </div>
+    ${todo.length ? `<button class="card nudge" data-act="todo"><span class="ic gold">${I.star}</span><span><b>${plural(todo.length, 'bottle')} to score</b><small>Tap to score them while you remember</small></span></button>` : ''}
+    <div class="card"><div class="card-h"><span class="ic gold">${I.cal}</span>By month</div>
+      <div class="months">${months.map(x => `<div class="${x.key === cur ? 'cur' : ''}"><em>${x.n || ''}</em><i style="height:${x.n ? Math.max(8, x.n / mm * 100) : 4}%"></i><span>${x.m}</span></div>`).join('')}</div></div>
+    <div class="card"><div class="card-h"><span class="ic crimson">${I.globe}</span>Regions you've drunk</div>
+      <div class="mapwrap">${mapSvg(Object.values(pm))}</div>
+      ${Object.keys(beyond).length ? `<div class="muted small" style="margin:10px 0 6px">Beyond the map</div><div class="chips static">${Object.entries(beyond).sort((a, b) => b[1] - a[1]).map(([k, n]) => `<span class="chip">${flag(k.split(', ').pop())} ${esc(k)} <i>${n}</i></span>`).join('')}</div>` : ''}
+    </div>
+    <div class="card"><div class="card-h"><span class="ic gold">${I.grape}</span>Old World vs New World</div>
+      <div class="split"><div style="width:${op}%"></div></div>
+      <div class="split-l"><span><b>${op}%</b> Old World</span><span><b>${100 - op}%</b> New World</span></div>
+      <div style="height:12px"></div>${bars(group(W, 'grape', sumB).sort((a, b) => b.v - a.v).slice(0, 6), r => r.v + ' btl')}
+    </div>
+    <div class="seg" id="tasteSeg">${['country', 'region', 'grape', 'type'].map(k => `<button data-k="${k}" class="${gk === k ? 'on' : ''}">${k[0].toUpperCase() + k.slice(1)}</button>`).join('')}</div>
+    <div class="card"><div class="card-h"><span class="ic gold">${I.starFill}</span>Your best-rated ${gk === 'country' ? 'countries' : gk + 's'}</div>${bars(loved, r => r.v.toFixed(1), gk === 'type' ? k => TCOL[k] : null)}</div>
+    <div class="card"><div class="card-h"><span class="ic crimson">${I.chart}</span>What you drink most</div>${bars(drank, r => r.v + ' btl', gk === 'type' ? k => TCOL[k] : null)}</div>
+    ${R.length ? `<div class="card"><div class="card-h"><span class="ic gold">${I.chart}</span>Your scores</div>
+      <div class="hist">${hist.map((n, i) => `<div><em>${n || ''}</em><i style="height:${n ? Math.max(8, n / hm * 100) : 3}%"></i><span>${i + 1}</span></div>`).join('')}</div></div>` : ''}
+    <h2 class="sec serif">What you've had</h2>
+    ${Object.entries(byMonth).map(([k, ws]) => `<h3 class="grp">${monthName(k)}<span>${sumB(ws)}</span></h3>
+      <div class="card rows">${ws.map(w => `<button class="lrow" data-open="${esc(w.id)}">
+        <span class="lthumb">${thumb(w)}</span>
+        <span class="lmain"><b>${esc(w.name)}${w.vintage ? ' ' + w.vintage : ''}</b><small>${esc(w.producer || '')}${w.lastDrunk ? ' · ' + fmtDate(w.lastDrunk) : ''}${nb(w) > 1 ? ' · ' + nb(w) + ' bottles' : ''}</small></span>
+        <span class="lscore ${w.rating > 0 ? '' : 'none'}">${fmtScore(w.rating)}</span></button>`).join('')}</div>`).join('')}
+  </section>`
+}
+
+// ---------- Bottle detail ----------
+export function detailView(w, doc) {
+  const r = readiness(w), L = readyLine(r), k = w.know || {}
+  const last = (w.tastings || []).slice(-1)[0]
+  const facts = [
+    ['Grape', w.grape], ['Body', bodyOf(w)], ['Price', w.price ? money(w.price, doc.currency) : ''],
+    ['In stock', w.qty ? String(w.qty) : '0'], ['Drunk', w.consumed ? plural(w.consumed, 'bottle') : ''],
+    ['Last drunk', fmtDate(w.lastDrunk)], ['Window', `${r.from}–${r.to}${r.estimated ? ' (est.)' : ''}`],
+    ['Community', w.ct ? w.ct + ' / 100' : ''], ['Added', fmtDate(w.added)],
+  ].filter(f => f[1])
+  return `<div class="detail">
+    <div class="d-top"><button class="icon-btn" data-close aria-label="Back">${I.back}</button><button class="icon-btn" data-edit="${esc(w.id)}" aria-label="Edit wine">${I.edit}</button></div>
+    <div class="d-hero" style="--tc:${TCOL[w.type] || '#c23b55'}">
+      <div class="d-bottle">${thumb(w, 'huge')}</div>
+      <label class="photo-btn">${I.camera}<span>${w.label ? 'Change photo' : 'Add label photo'}</span><input type="file" accept="image/*" data-photo="${esc(w.id)}" hidden></label>
+    </div>
+    <div class="d-head">
+      <div class="eyebrow gold spaced">${esc([w.region, w.country].filter(Boolean).join(', '))}</div>
+      <h1 class="serif">${esc(w.name)}</h1>
+      <div class="d-sub">${esc([w.producer, w.vintage].filter(Boolean).join(', '))}</div>
+      <div class="tags center">${[w.type, bodyOf(w) + ' body', w.price ? money(w.price, doc.currency) : ''].filter(Boolean).map(t => `<span class="tag">${esc(t)}</span>`).join('')}</div>
+    </div>
+    <div class="pad">
+      ${w.consumed > 0 ? `<div class="card score-card" data-score="${esc(w.id)}">
+        <div class="card-h"><span class="ic gold">${I.starFill}</span>Your score<span class="sv" id="sv"></span></div>
+        <div class="score-big"><b id="scoreN">${fmtScore(w.rating)}</b><span id="scoreW">${scoreWord(w.rating)}</span></div>
+        <input type="range" class="rng" id="scoreR" min="0" max="10" step="0.5" value="${w.rating || 0}" style="--p:${(w.rating || 0) * 10}%" aria-label="Score from 0 to 10">
+        <div class="rng-l"><span>0</span><span>5</span><span>10</span></div>
+      </div>` : ''}
+      <div class="kicker ${L.cls}">${esc(L.k)}</div>
+      ${windowCard(w, r)}
+      <div class="card cream">
+        <div class="cream-h">Tasting notes<button class="mini" data-notes="${esc(w.id)}" aria-label="Edit your notes">${I.edit}</button></div>
+        ${w.notes ? `<p class="quote mine">“${esc(w.notes)}”</p>` : ''}
+        ${k.n ? `<p class="quote">${esc(k.n)}</p>` : ''}
+        ${!w.notes && !k.n ? '<p class="quote dim">No notes yet. Tap the pencil to add yours.</p>' : ''}
+        ${last?.aromas?.length ? `<div class="tags">${last.aromas.map(a => `<span class="tag">${esc(a)}</span>`).join('')}</div>` : ''}
+      </div>
+      ${k.k ? `<div class="card"><div class="card-h"><span class="ic gold">${I.globe}</span>Good to know</div><p class="p">${esc(k.k)}</p></div>` : ''}
+      ${k.t ? `<div class="card"><div class="card-h"><span class="ic crimson">${I.spark}</span>For your palate</div><p class="p">${esc(k.t)}</p></div>` : ''}
+      <div class="card facts">${facts.map(([a, b]) => `<div><span>${a}</span><b>${esc(b)}</b></div>`).join('')}</div>
+      ${(w.tastings || []).length ? `<div class="card"><div class="card-h"><span class="ic gold">${I.glass}</span>Your tastings</div>
+        ${[...w.tastings].reverse().map(t => `<div class="trow"><div><b>${fmtDate(t.d)}</b>${t.score > 0 ? `<span class="lscore sm">${fmtScore(t.score)}</span>` : ''}</div>
+          <small>${esc([t.hue, ...(t.aromas || [])].filter(Boolean).join(' · '))}</small>
+          ${t.notes ? `<p>“${esc(t.notes)}”</p>` : ''}</div>`).join('')}</div>` : ''}
+    </div>
+    <div class="d-actions">
+      ${inStock(w)
+        ? `<button class="btn wide" data-taste="${esc(w.id)}">${I.glass} Open &amp; taste</button><button class="btn ghost" data-addbottle="${esc(w.id)}" aria-label="Add one bottle">${I.plus}1</button>`
+        : `<button class="btn wide" data-addbottle="${esc(w.id)}">Add to cellar</button><button class="btn ghost" data-taste="${esc(w.id)}">${I.glass} Log tasting</button>`}
+    </div>
+  </div>`
+}
