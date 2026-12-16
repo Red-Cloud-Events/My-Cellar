@@ -67,7 +67,7 @@ function welcomeView() {
   app.innerHTML = `<main class="auth welcome cover">
     ${hero ? `<img class="cover-pic" src="${esc(hero)}" alt="">` : scene()}
     <div class="cover-in">
-      <span class="cover-hi">${name ? `Welcome back, ${esc(name)}` : 'Welcome back'}</span>
+      <span class="cover-hi">Welcome back${name ? `, <b>${esc(name)}</b>` : ''}</span>
       <div class="lockup"><span>My</span><b>Cellar</b></div>
       <button class="btn enter" data-act="enter">Enter the cellar</button>
     </div></main>`

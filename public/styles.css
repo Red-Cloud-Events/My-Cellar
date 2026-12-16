@@ -616,9 +616,9 @@ label.filled input, label.filled select { background: #eef0e4 }
 .writing.left { text-align: left; margin: 0 }
 
 /* ---------- Welcome: full-screen cellar photo under a dark veil ---------- */
-.welcome.cover { position: relative; min-height: 100vh; min-height: 100dvh; padding: 0; background: #1a1612; overflow: hidden; display: block }
-.welcome.cover .cover-pic, .welcome.cover > .scene { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 55% 50%; animation: mc-cover 2.4s cubic-bezier(.22, 1, .36, 1) both }
-.welcome.cover::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(14, 12, 10, .55) 0%, rgba(14, 12, 10, .38) 40%, rgba(14, 12, 10, .78) 100%) }
+.welcome.cover { position: fixed; inset: 0; min-height: 100vh; min-height: 100dvh; padding: 0; background: #1a1612; overflow: hidden; display: block }
+.welcome.cover .cover-pic, .welcome.cover > .scene { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 60% 55%; animation: mc-cover 2.4s cubic-bezier(.22, 1, .36, 1) both }
+.welcome.cover::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(14, 12, 10, .5) 0%, rgba(14, 12, 10, .4) 40%, rgba(14, 12, 10, .72) 100%) }
 .cover-in { position: relative; z-index: 1; min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; padding: calc(40px + var(--safe-t)) 24px calc(40px + var(--safe-b)); color: var(--cream); text-align: center; animation: mc-rise 1.4s .25s cubic-bezier(.22, 1, .36, 1) both }
 .cover-hi { font: 400 11.5px var(--mono); letter-spacing: .18em; text-transform: uppercase; opacity: .85 }
 .welcome.cover .lockup span { font-size: 60px } .welcome.cover .lockup b { font-size: 76px }
@@ -627,3 +627,13 @@ label.filled input, label.filled select { background: #eef0e4 }
 @keyframes mc-cover { from { transform: scale(1.06); opacity: 0 } to { transform: none; opacity: 1 } }
 @keyframes mc-rise { from { transform: translateY(14px); opacity: 0 } to { transform: none; opacity: 1 } }
 @media (prefers-reduced-motion: reduce) { .welcome.cover .cover-pic, .cover-in { animation: none } }
+
+.cover-hi b { font-weight: 600; letter-spacing: .14em; opacity: 1 }
+/* Home: wine cellar photo with a deeper veil so the light text reads */
+.home-hero.has-photo .hero-photo { object-position: 50% 62% }
+.home-hero.has-photo::before { background: linear-gradient(rgba(14, 12, 10, .58), rgba(14, 12, 10, .3) 38%, rgba(14, 12, 10, .38) 55%, rgba(14, 12, 10, .85)) }
+@media (min-width: 900px) {
+  .cover-hi { font-size: 13px }
+  .welcome.cover .lockup span { font-size: 84px } .welcome.cover .lockup b { font-size: 108px }
+  .welcome.cover .enter { padding: 12px 28px; font-size: 12px }
+}
