@@ -3,7 +3,7 @@ import {
   requestPasswordRecovery, updateUser, MissingIdentityError,
 } from '@netlify/identity'
 import { S, DEMO, onChange, loadLocal, clearLocal, pull, commit, setOwner, uploadLabel, deleteLabel, shrinkImage } from './store.js'
-import { nextView, nextBody, nextOrder, cellarView, tastedView, detailView, FKEYS, fval, scene } from './views.js'
+import { nextView, nextBody, nextOrder, cellarView, tastedView, detailView, FKEYS, fval, scene, photoLinks } from './views.js'
 import { importHandover } from './importer.js'
 import { TYPES, BODIES, esc, uid, today, scoreWord, fmtScore, aromasFor, huesFor, bodyOf, inStock } from './wine.js'
 import { I } from './icons.js'
@@ -337,6 +337,33 @@ function notesForm(id) {
   })
 }
 
+// ----- find a bottle photo on the web -----
+function photoLinkSheet(id) {
+  const w = W(id)
+  const el = openSheet(`<form class="form" id="plf"><div class="t-top"><button type="button" class="icon-btn" data-close aria-label="Close">${I.close}</button><div class="serif t-title">Find a photo</div></div>
+    <p class="full p"><b>1.</b> Search for <i>${esc([w.producer, w.name, w.vintage].filter(Boolean).join(' '))}</i>:</p>
+    <div class="full row-btns" style="margin:0">${photoLinks(w).map(([n, u]) => `<a class="btn ghost" style="flex:1" href="${u}" target="_blank" rel="noopener">${n}</a>`).join('')}</div>
+    <p class="full p"><b>2.</b> Press and hold the bottle photo you like, then either:</p>
+    <p class="full p small muted">· <b>Save to Photos</b>, come back and tap <b>Add photo</b> on the bottle page, or<br>· <b>Copy image address</b> (or <i>Copy link</i>) and paste it here:</p>
+    <label class="full">Photo link<input name="img" type="url" inputmode="url" placeholder="https://…" value="${esc(w.img || '')}" autocomplete="off"></label>
+    <div class="form-acts full">${w.img ? '<button type="button" class="btn ghost" id="plDel">Remove link</button>' : ''}<button class="btn wide">Use this photo</button></div></form>`, 'form-sheet')
+  el.querySelector('#plDel')?.addEventListener('click', () => { delete w.img; w.u = Date.now(); commit(); closeSheet(); refreshDetail(); render(); toast('Link removed') })
+  el.querySelector('#plf').addEventListener('submit', e => {
+    e.preventDefault()
+    const v = e.target.img.value.trim()
+    if (!/^https:\/\/\S+$/i.test(v)) { toast('Paste a link that starts with https://', true); return }
+    const test = new Image()
+    test.referrerPolicy = 'no-referrer'
+    test.onload = () => {
+      w.img = v; w.u = Date.now()
+      w.label = 0
+      commit(); closeSheet(); refreshDetail(); render(); toast('Photo added ✓')
+    }
+    test.onerror = () => toast("That link isn't a picture. Use Copy image address, not the page link.", true)
+    test.src = v
+  })
+}
+
 // ----- filters -----
 function filtersSheet() {
   const byStatus = S.doc.wines.filter(w => ui.status === 'all' || (ui.status === 'in' ? inStock(w) : w.consumed > 0))
@@ -444,6 +471,7 @@ document.addEventListener('click', e => {
   const taste = t.closest('[data-taste]'); if (taste) return tastingSession(taste.dataset.taste)
   const edit = t.closest('[data-edit]'); if (edit) return wineForm(edit.dataset.edit)
   const notes = t.closest('[data-notes]'); if (notes) return notesForm(notes.dataset.notes)
+  const il = t.closest('[data-imglink]'); if (il) return photoLinkSheet(il.dataset.imglink)
   const ab = t.closest('[data-addbottle]'); if (ab) {
     const w = W(ab.dataset.addbottle); w.qty = (w.qty || 0) + 1; w.u = Date.now(); commit(); refreshDetail(); render(); return toast(`${w.qty} in your cellar ✓`)
   }

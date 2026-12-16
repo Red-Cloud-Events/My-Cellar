@@ -368,3 +368,5 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent) }
 .welcome .auth-band { min-height: 78vh }
 .welcome .auth-band.photo .hero-pic { height: 54vh }
 .welcome .enter { margin-top: 26px; min-width: 240px }
+.photo-acts { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center }
+button.photo-btn { background: none; font: 500 11.5px var(--sans) }
