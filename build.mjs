@@ -21,5 +21,6 @@ if (process.env.MC_NOLOGIN === '1') {
   writeFileSync(f, readFileSync(f, 'utf8').replace('<script type="module"', '<script>window.MC_DEMO=true;window.MC_NOLOGIN=true</script>\n<script type="module"'))
   console.log('Sign-in is OFF in this build')
 }
-await build({ entryPoints: ['src/main.js'], bundle: true, minify: true, format: 'esm', target: 'es2020', outfile: 'dist/app.js', sourcemap: false })
+// splitting: the AI helper's library is loaded only when someone uses it, so the app stays quick to open.
+await build({ entryPoints: { app: 'src/main.js' }, bundle: true, minify: true, format: 'esm', target: 'es2020', outdir: 'dist', splitting: true, chunkNames: 'chunks/[name]-[hash]', sourcemap: false })
 console.log('Built dist/ version', V)

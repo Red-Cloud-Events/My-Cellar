@@ -428,3 +428,14 @@ button.photo-btn { background: none; font: 500 11.5px var(--sans) }
 .home-hero.has-photo::after { opacity: .18 }
 .home-hero.has-photo .lockup { text-shadow: 0 2px 24px rgba(0, 0, 0, .35) }
 .home-hero.has-photo .home-stats { margin-top: auto }
+
+/* ---- add-wine finder ---- */
+.finder { display: grid; gap: 8px; padding: 14px; background: var(--paper); border-radius: 14px; margin-bottom: 4px }
+.find-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap }
+.find-row input { flex: 1; min-width: 0 }
+.find-res { display: grid; gap: 6px; max-height: 320px; overflow: auto }
+.find-hit { display: flex; gap: 10px; align-items: center; text-align: left; background: var(--cream); border: 1px solid rgba(22,22,21,.12); border-radius: 10px; padding: 6px 10px; font: inherit; color: var(--ink); cursor: pointer }
+.find-hit img, .find-hit .ph { width: 34px; height: 46px; object-fit: contain; border-radius: 4px; background: #fff; flex: none }
+.find-hit b { display: block; font: 400 17px var(--serif) } .find-hit small { color: var(--mute); font: 12px var(--sans) }
+.find-msg { margin: 2px 0; font: 13px var(--text); color: var(--mute) } .find-msg.bad { color: var(--accent) }
+label.filled input, label.filled select { background: #eef0e4 }

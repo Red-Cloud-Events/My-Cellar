@@ -5,6 +5,7 @@ import {
 import { S, DEMO, onChange, loadLocal, clearLocal, pull, commit, setOwner, uploadLabel, deleteLabel, shrinkImage } from './store.js'
 import { nextView, nextBody, nextOrder, cellarView, tastedView, detailView, homeView, homeMap, regionPoints, regionPanel, regionChips, FKEYS, fval, scene, photoLinks } from './views.js'
 import { importHandover } from './importer.js'
+import { offSearch, aiFill, aiKey, AI_KEY } from './lookup.js'
 import { TYPES, BODIES, esc, uid, today, scoreWord, fmtScore, aromasFor, huesFor, bodyOf, inStock } from './wine.js'
 import { I } from './icons.js'
 
@@ -291,6 +292,12 @@ function wineForm(id) {
   const f = (k, l, t = 'text', x = '') => `<label class="${x}">${l}<input name="${k}" type="${t}" value="${esc(w[k] ?? '')}" ${t === 'number' ? 'inputmode="decimal" step="any" min="0"' : ''} ${['country', 'region', 'grape', 'producer'].includes(k) ? `list="dl-${k}"` : ''}></label>`
   const el = openSheet(`<form class="form" id="wf">
     <div class="t-top"><button type="button" class="icon-btn" data-close aria-label="Close">${I.close}</button><div class="serif t-title">${id ? 'Edit wine' : 'Add a bottle'}</div></div>
+    <div class="finder full">
+      <div class="find-row"><input id="fq" type="search" placeholder="Search a wine to fill this in" autocomplete="off" enterkeyhint="search"><button type="button" class="btn small" id="fgo">Search</button></div>
+      <div class="find-row"><label class="btn ghost small">${I.upload} Scan label<input type="file" accept="image/*" capture="environment" id="fscan" hidden></label><button type="button" class="btn ghost small" id="fai">Fill the rest with AI</button></div>
+      <div id="fres" class="find-res"></div>
+      <input type="hidden" name="img" value=""><input type="hidden" name="note" value="">
+    </div>
     ${f('name', 'Wine name', 'text', 'full')}${f('producer', 'Producer', 'text', 'full')}
     ${f('vintage', 'Vintage', 'number')}
     <label>Type<select name="type">${TYPES.map(t => `<option ${w.type === t ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
@@ -310,7 +317,8 @@ function wineForm(id) {
     if (w.label) deleteLabel(id).catch(() => {})
     commit(); closeAll(); render(); toast('Deleted')
   })
-  el.querySelector('#wf').addEventListener('submit', e => {
+  wireFinder(el, w, id)
+  el.querySelector('#wf').addEventListener('submit', async e => {
     e.preventDefault()
     const d = Object.fromEntries(new FormData(e.target))
     if (!d.name.trim()) { e.target.name.focus(); return }
@@ -319,10 +327,72 @@ function wineForm(id) {
       grape: d.grape.trim(), country: d.country.trim(), region: d.region.trim(), body: BODIES.includes(d.body) ? d.body : '',
       price: +d.price || 0, qty: Math.max(0, Math.round(+d.qty || 0)), drinkFrom: d.drinkFrom ? +d.drinkFrom : '', drinkBy: d.drinkBy ? +d.drinkBy : '', notes: d.notes.trim(),
     }
+    let tgt = w
     if (id) Object.assign(w, clean, { u: Date.now() })
-    else S.doc.wines.push({ id: uid(), consumed: 0, rating: 0, added: today(), ...clean, u: Date.now() })
+    else { tgt = { id: uid(), consumed: 0, rating: 0, added: today(), ...clean, u: Date.now() }; S.doc.wines.push(tgt) }
+    if (d.img && !tgt.label && !tgt.img) tgt.img = d.img
+    if (d.note && !tgt.know?.n) tgt.know = { ...(tgt.know || {}), n: d.note }
+    const scan = el.querySelector('#wf')._scan
+    if (scan && !tgt.label) { try { await uploadLabel(tgt.id, scan); tgt.label = 1; delete tgt.img } catch { } }
     commit(); closeSheet(); refreshDetail(); render()
     toast(id ? 'Saved ✓' : 'Added to your cellar ✓')
+  })
+}
+
+// Search box, label scan and AI fill at the top of the add-wine form.
+function wireFinder(el, w, id) {
+  const form = el.querySelector('#wf'), res = el.querySelector('#fres'), q = el.querySelector('#fq')
+  const busy = (on, msg = '') => { res.innerHTML = on ? `<p class="find-msg">${esc(msg)}</p>` : ''; el.querySelectorAll('#fgo,#fai').forEach(b => b.disabled = on) }
+  const err = m => { res.innerHTML = `<p class="find-msg bad">${esc(m)}</p>` }
+  // Fill empty fields only, unless force is set for that field.
+  const put = (data, force = []) => {
+    let n = 0
+    for (const [k, v] of Object.entries(data)) {
+      const inp = form.elements[k]; if (!inp || v === '' || v == null) continue
+      const empty = !inp.value || (k === 'type' && !id && !form._typed)
+      if (empty || force.includes(k)) { inp.value = v; n++; inp.closest('label')?.classList.add('filled') }
+    }
+    return n
+  }
+  form.elements.type.addEventListener('change', () => { form._typed = true })
+  const search = async () => {
+    const term = q.value.trim(); if (!term) return q.focus()
+    busy(true, 'Searching…')
+    try {
+      const list = await offSearch(term); busy(false)
+      if (!list.length) return res.innerHTML = `<p class="find-msg">No match found. Type the name below${aiKey() ? ', then tap <i>Fill the rest with AI</i>' : ''}.</p>`
+      res.innerHTML = list.map((p, i) => `<button type="button" class="find-hit" data-i="${i}">${p.thumb ? `<img src="${esc(p.thumb)}" alt="" referrerpolicy="no-referrer">` : '<span class="ph"></span>'}<span><b>${esc(p.name)}</b><small>${esc([p.producer, p.country].filter(Boolean).join(' · '))}</small></span></button>`).join('')
+        + '<p class="find-msg">From Open Food Facts. Not there? Type it in below.</p>'
+      res.onclick = ev => {
+        const b = ev.target.closest('.find-hit'); if (!b) return
+        const p = list[+b.dataset.i]
+        put({ name: p.name, producer: p.producer, country: p.country }, ['name', 'producer', 'country'])
+        if (p.img) form.elements.img.value = p.img
+        res.innerHTML = `<p class="find-msg">Filled in ✓ ${aiKey() ? 'Tap <i>Fill the rest with AI</i> for grape, region and more.' : 'Check the details below.'}</p>`
+      }
+    } catch (e) { err(e.message) }
+  }
+  el.querySelector('#fgo').addEventListener('click', search)
+  q.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); search() } })
+  const ai = async image => {
+    if (!aiKey()) return err('To use AI, add your own AI key in Account (menu → Account). It stays on this phone.')
+    const known = ['name', 'producer', 'vintage', 'country', 'region', 'grape'].map(k => form.elements[k].value.trim() && `${k}: ${form.elements[k].value.trim()}`).filter(Boolean).join('; ')
+    if (!image && !known && !q.value.trim()) return err('Type a name, or scan the label, first.')
+    busy(true, image ? 'Reading the label…' : 'Looking it up…')
+    try {
+      const d = await aiFill({ text: known || q.value.trim(), image })
+      const n = put(d, image ? ['name', 'producer', 'vintage'] : [])
+      if (d.tastingNote) form.elements.note.value = d.tastingNote
+      busy(false); res.innerHTML = `<p class="find-msg">${n ? `Filled ${n} field${n > 1 ? 's' : ''} ✓ Please check them.` : 'Nothing new to add.'}</p>`
+    } catch (e) { busy(false); err(e.message) }
+  }
+  el.querySelector('#fai').addEventListener('click', () => ai(null))
+  el.querySelector('#fscan').addEventListener('change', async e => {
+    const f = e.target.files[0]; if (!f) return
+    let img
+    try { img = await shrinkImage(f, 1400) } catch { return err('Could not open that photo.') }
+    form._scan = img
+    ai(img)
   })
 }
 
@@ -405,11 +475,20 @@ function settingsSheet() {
     <label class="full">Your palate<textarea id="profile" rows="4" placeholder="What you like, so tips can be written for you">${esc(S.doc.profile || '')}</textarea></label>
     <div class="card full hero-set"><b>Welcome picture</b><small>Shown on the sign-in screen. Kept on this phone only.</small>
       <div class="form-acts"><label class="btn ghost small">Choose picture<input type="file" accept="image/*" id="heroPick" hidden></label>${welcomePic() ? '<button class="btn ghost small" data-act="heroclear">Use the vineyard</button>' : ''}</div></div>
+    <div class="card full hero-set"><b>AI helper</b><small>Reads wine labels and fills in details when you add a bottle. Uses your own Claude API key (from console.anthropic.com), saved on this phone only. Each scan costs about one or two cents.</small>
+      <div class="find-row" style="margin-top:10px"><input id="aiKey" type="password" autocomplete="off" placeholder="sk-ant-…" value="${aiKey() ? '••••••••' : ''}"><button class="btn ghost small" id="aiSave">${aiKey() ? 'Remove' : 'Save'}</button></div></div>
     <button class="btn ghost full left" data-act="import">${I.upload} Import from the old app</button>
     <button class="btn ghost full left" data-act="export">${I.download} Download a backup</button>
     <label class="btn ghost full left">${I.upload} Restore from a backup<input type="file" accept=".json,application/json" id="restore" hidden></label>
     <div class="card full tip"><b>Use it like an app</b><small>iPhone: open in Safari, tap Share, then <i>Add to Home Screen</i>. Android: Chrome menu, then <i>Install app</i>.</small></div>
     ${window.MC_NOLOGIN ? '' : `<button class="btn ghost full left danger" data-act="logout">${I.out} Sign out</button>`}</div>`, 'form-sheet')
+  el.querySelector('#aiSave').addEventListener('click', e => {
+    const inp = el.querySelector('#aiKey')
+    if (aiKey()) { localStorage.removeItem(AI_KEY); inp.value = ''; e.target.textContent = 'Save'; return toast('AI key removed') }
+    const v = inp.value.trim()
+    if (!/^sk-ant-/.test(v)) return toast('That does not look like a Claude key (it starts with sk-ant-).', true)
+    localStorage.setItem(AI_KEY, v); inp.value = '••••••••'; e.target.textContent = 'Remove'; toast('AI key saved on this phone ✓')
+  })
   el.querySelector('#profile').addEventListener('change', e => { S.doc.profile = e.target.value.trim(); commit(); toast('Saved ✓') })
   el.querySelector('#heroPick').addEventListener('change', async e => {
     const f = e.target.files[0]; if (!f) return

@@ -16,6 +16,7 @@
   },
   "homepage": "https://github.com/Red-Cloud-Events/My-Cellar#readme",
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.21.0",
     "@netlify/blobs": "^11.1.13",
     "@netlify/functions": "^7.0.0",
     "@netlify/identity": "^2.0.1",
