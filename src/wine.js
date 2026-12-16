@@ -115,14 +115,13 @@ export const HUES = {
 export const huesFor = t => HUES[t] || (t === 'Red' || t === 'Fortified' ? HUES.Red : HUES.White)
 
 // Bottle illustration (SVG), coloured by type.
-// Outline bottle icon. The outline colour shows the wine type (see TCOL).
-// Sparkling also gets a foil neck and bubbles, so it reads without colour.
-const BOTTLE = 'M17 4 H23 V28 C23 34 32 36 32 46 V92 Q32 96 28 96 H12 Q8 96 8 92 V46 C8 36 17 34 17 28 Z'
+// Elegant sage outline bottle, the same for every wine.
+// The wine's type colour (TCOL) shows as a hairline beside the grape instead (grapeTag in views.js).
+const BOTTLE = 'M18.2 3 H21.8 V30 C21.8 36 29 38 29 46 V93 Q29 96 26 96 H14 Q11 96 11 93 V46 C11 38 18.2 36 18.2 30 Z'
 export function bottleSvg(w, cls = '') {
-  const t = TCOL[w.type] ? w.type : 'Red', c = TCOL[t]
-  const fizz = t === 'Sparkling'
-    ? `<path d="M16.5 4 H23.5 V24 H16.5 Z" fill="${c}" fill-opacity=".25"/><circle cx="15" cy="86" r="1.6"/><circle cx="22" cy="83" r="1.2"/><circle cx="19" cy="89" r="1"/><circle cx="25" cy="88" r="1.4"/>`
-    : ''
-  return `<svg class="bottle-svg ${cls}" viewBox="0 0 40 100" role="img" aria-label="${t} wine" fill="none" stroke="${c}" stroke-width="2.6" stroke-linejoin="round">
-    <path d="${BOTTLE}"/><line x1="17" y1="13" x2="23" y2="13"/><rect x="11.5" y="56" width="17" height="21" rx="2"/>${fizz}</svg>`
+  const t = TCOL[w.type] ? w.type : 'Red'
+  const ns = 'vector-effect="non-scaling-stroke"'
+  return `<svg class="bottle-svg ${cls}" viewBox="0 0 40 100" role="img" aria-label="${t} wine" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round">
+    <path d="${BOTTLE}" ${ns}/><line x1="18.2" y1="6" x2="21.8" y2="6" ${ns}/><line x1="18.2" y1="16" x2="21.8" y2="16" ${ns}/>
+    <rect x="14" y="57" width="12" height="17" ${ns}/><line x1="16" y1="65.5" x2="24" y2="65.5" ${ns} stroke-opacity=".6"/></svg>`
 }

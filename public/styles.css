@@ -449,3 +449,14 @@ label.filled input, label.filled select { background: #eef0e4 }
 .d-bottle .bcirc .bottle-svg { height: 170px; filter: none } .slide-bottle .bcirc .bottle-svg { height: 150px; filter: none }
 .scene.photo { background: #2a1c12 center 40% / cover no-repeat }
 .scene.photo::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(30,20,12,.45), rgba(30,20,12,.25) 45%, rgba(30,20,12,.6)) }
+
+/* ---- elegant sage bottles + grape hairline ---- */
+.bottle-svg { color: var(--sage); stroke-width: 1.15 }
+.thumb .bottle-svg, .rthumb .bottle-svg { stroke-width: 1.3 }
+.bcirc .bottle-svg { stroke-width: 1.6 }
+.lthumb .bottle-svg { height: 42px } .thumb .bottle-svg { height: 74px } .rthumb .bottle-svg { height: 130px }
+.d-bottle .bcirc .bottle-svg { height: 180px } .slide-bottle .bcirc .bottle-svg { height: 160px }
+.grape { display: inline-block; margin-top: 6px; padding-left: 10px; border-left: 1px solid var(--tc); font: italic 15px/1.25 var(--text); color: var(--ink) }
+.grape.sm { font-size: 13px; margin-top: 4px; padding-left: 8px }
+.grape.lg { font-size: 22px; margin-top: 2px; padding-left: 12px }
+.d-grape { display: flex; flex-direction: column; align-items: center; gap: 2px; margin: 10px 0 4px }

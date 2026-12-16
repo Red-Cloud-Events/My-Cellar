@@ -6,6 +6,8 @@ import {
 import { REG, CEN, mapSvg, inMap } from './map.js'
 import { I } from './icons.js'
 
+// Grape set in fine type behind a hairline in the wine's type colour.
+export const grapeTag = (w, cls = '') => w.grape ? `<span class="grape ${cls}" style="--tc:${TCOL[w.type] || TCOL.Red}">${esc(w.grape)}</span>` : ''
 // The client chose drawn bottle icons over photos for every wine.
 export const thumb = (w, cls = '') => /big|huge/.test(cls) ? `<span class="bcirc ${cls}">${bottleSvg(w, cls)}</span>` : bottleSvg(w, cls)
 
@@ -179,7 +181,7 @@ export function homeView(doc, ui) {
     <div class="hscroll">${recent.map(w => `<button class="rcard" data-open="${esc(w.id)}">
       <span class="rthumb">${thumb(w)}</span>
       <span class="eyebrow">${w.lastDrunk ? fmtDate(w.lastDrunk) : 'Undated'}</span>
-      <b>${esc(w.name)}</b><small>${esc([w.producer, w.vintage].filter(Boolean).join(', '))}</small>
+      <b>${esc(w.name)}</b><small>${esc([w.producer, w.vintage].filter(Boolean).join(', '))}</small>${grapeTag(w, 'sm')}
       <span class="lscore ${w.rating > 0 ? '' : 'none'}">${fmtScore(w.rating)}</span></button>`).join('')}</div>` : ''}
     ${all.length ? `<h2 class="sec">Your map</h2>
     <div class="mapwrap" id="homeMap">${homeMap(pts, key)}</div>
@@ -222,6 +224,7 @@ export function wineCard(w) {
       <div class="eyebrow">${esc([w.region || w.country, w.vintage].filter(Boolean).join(' · '))}</div>
       <h3 class="serif">${esc(w.name)}</h3>
       <div class="producer">${esc(w.producer || '')} ${flag(w.country)}</div>
+      ${grapeTag(w)}
       <div class="wfoot">${right}</div>
     </div>
   </article>`
@@ -376,6 +379,7 @@ export function detailView(w, doc) {
       <div class="eyebrow spaced">${esc([w.region, w.country].filter(Boolean).join(', '))}</div>
       <h1 class="serif">${esc(w.name)}</h1>
       <div class="d-sub">${esc([w.producer, w.vintage].filter(Boolean).join(', '))}</div>
+      ${w.grape ? `<div class="d-grape"><span class="eyebrow spaced">Grape</span>${grapeTag(w, 'lg')}</div>` : ''}
       <div class="tags center">${[w.type, bodyOf(w) + ' body', w.price ? money(w.price, doc.currency) : ''].filter(Boolean).map(t => `<span class="tag">${esc(t)}</span>`).join('')}</div>
     </div>
     <div class="pad">
