@@ -158,7 +158,7 @@ h1, h2, h3 { margin: 0; font-weight: 400 }
 .list { border-bottom: 1px solid var(--rule) }
 .wcard { display: grid; grid-template-columns: 64px 1fr; gap: 14px; padding: 12px 0; border-top: 1px solid var(--rule); cursor: pointer }
 .wcard:active { background: rgba(22, 22, 21, .03) }
-.thumb { height: 84px; background: var(--sage); display: grid; place-items: center; overflow: hidden; padding: 6px }
+.thumb { height: 84px; background: var(--paper); display: grid; place-items: center; overflow: hidden; padding: 6px }
 .thumb .bottle-svg { height: 70px; width: auto }
 .thumb .label-photo { max-width: 100%; max-height: 100%; object-fit: contain; background: #fff }
 .wbody { min-width: 0; display: flex; flex-direction: column; padding-top: 2px }
@@ -211,7 +211,7 @@ h1, h2, h3 { margin: 0; font-weight: 400 }
 .rows { padding: 0; border-top: 0 }
 .lrow { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 0; border: 0; border-top: 1px solid var(--rule); background: none; text-align: left; cursor: pointer }
 .rows .lrow:last-child { border-bottom: 1px solid var(--rule) }
-.lthumb { width: 36px; height: 48px; background: var(--sage); display: grid; place-items: center; overflow: hidden; flex: none; padding: 3px }
+.lthumb { width: 36px; height: 48px; background: var(--paper); display: grid; place-items: center; overflow: hidden; flex: none; padding: 3px }
 .lthumb .bottle-svg { height: 40px; width: auto } .lthumb .label-photo { max-width: 100%; max-height: 100%; object-fit: contain; background: #fff }
 .lmain { flex: 1; min-width: 0 }
 .lmain b { display: block; font: 400 21px/1.15 var(--serif); white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
@@ -396,8 +396,8 @@ button.photo-btn { background: none; font: 500 11.5px var(--sans) }
 .hscroll { display: flex; gap: 14px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; margin: 0 -20px; padding: 4px 20px 10px }
 .hscroll::-webkit-scrollbar { display: none }
 .rcard { flex: 0 0 158px; scroll-snap-align: start; display: grid; gap: 3px; align-content: start; text-align: left; border: 0; background: none; padding: 0; cursor: pointer; position: relative }
-.rthumb { height: 196px; background: var(--sage); display: grid; place-items: center; overflow: hidden; padding: 12px; margin-bottom: 6px; position: relative }
-.rthumb::after { content: ''; position: absolute; inset: 0; background: var(--grain); opacity: .3; mix-blend-mode: multiply; pointer-events: none }
+.rthumb { height: 196px; background: var(--paper); display: grid; place-items: center; overflow: hidden; padding: 12px; margin-bottom: 6px; position: relative }
+.rthumb::after { content: ''; position: absolute; inset: 0; background: var(--grain); opacity: .12; mix-blend-mode: multiply; pointer-events: none }
 .rthumb .bottle-svg { height: 160px; width: auto }
 .rthumb .label-photo { max-width: 100%; max-height: 100%; object-fit: contain; background: #fff }
 .rcard b { font: 400 21px/1.08 var(--serif) }
@@ -439,3 +439,11 @@ button.photo-btn { background: none; font: 500 11.5px var(--sans) }
 .find-hit b { display: block; font: 400 17px var(--serif) } .find-hit small { color: var(--mute); font: 12px var(--sans) }
 .find-msg { margin: 2px 0; font: 13px var(--text); color: var(--mute) } .find-msg.bad { color: var(--accent) }
 label.filled input, label.filled select { background: #eef0e4 }
+
+/* ---- outline bottle icons (colour = wine type) ---- */
+.bottle-svg { display: block }
+.lthumb .bottle-svg { height: 40px } .thumb .bottle-svg { height: 72px } .rthumb .bottle-svg { height: 120px }
+.lthumb { background: var(--paper); border-radius: 10px }
+.bcirc { display: flex; align-items: center; justify-content: center; border-radius: 50%; background: var(--cream); box-shadow: 0 14px 30px rgba(0,0,0,.22) }
+.bcirc.huge { width: 230px; height: 230px } .bcirc.big { width: 210px; height: 210px }
+.d-bottle .bcirc .bottle-svg { height: 170px; filter: none } .slide-bottle .bcirc .bottle-svg { height: 150px; filter: none }

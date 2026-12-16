@@ -3,8 +3,8 @@
 export const TYPES = ['Red', 'White', 'Rosé', 'Sparkling', 'Orange', 'Dessert', 'Fortified']
 export const BODIES = ['Light', 'Medium', 'Full']
 export const TCOL = {
-  Red: '#c23b55', White: '#e6cf7a', 'Rosé': '#e99aae', Sparkling: '#f1e6b8',
-  Orange: '#e39a52', Dessert: '#cf9a3e', Fortified: '#9b6a55',
+  Red: '#8e1f3a', White: '#8a8a1c', 'Rosé': '#d2577a', Sparkling: '#2f7aa8',
+  Orange: '#d9621f', Dessert: '#7b4b94', Fortified: '#6b3f2a',
 }
 export const OLD_WORLD = ['France', 'Italy', 'Spain', 'Portugal', 'Germany', 'Austria', 'Greece', 'Lebanon', 'Hungary', 'Switzerland', 'Georgia', 'Slovenia', 'Croatia']
 const FLAGS = { France: '🇫🇷', Italy: '🇮🇹', Spain: '🇪🇸', USA: '🇺🇸', Chile: '🇨🇱', Lebanon: '🇱🇧', Australia: '🇦🇺', Portugal: '🇵🇹', Germany: '🇩🇪', Canada: '🇨🇦', Argentina: '🇦🇷', 'New Zealand': '🇳🇿', 'South Africa': '🇿🇦', Austria: '🇦🇹', Greece: '🇬🇷', Hungary: '🇭🇺', Georgia: '🇬🇪' }
@@ -115,25 +115,14 @@ export const HUES = {
 export const huesFor = t => HUES[t] || (t === 'Red' || t === 'Fortified' ? HUES.Red : HUES.White)
 
 // Bottle illustration (SVG), coloured by type.
+// Outline bottle icon. The outline colour shows the wine type (see TCOL).
+// Sparkling also gets a foil neck and bubbles, so it reads without colour.
+const BOTTLE = 'M17 4 H23 V28 C23 34 32 36 32 46 V92 Q32 96 28 96 H12 Q8 96 8 92 V46 C8 36 17 34 17 28 Z'
 export function bottleSvg(w, cls = '') {
-  const t = w.type || 'Red'
-  const glass = t === 'White' ? '#c9cf8a' : t === 'Rosé' ? '#f0a7b5' : t === 'Sparkling' ? '#2f3b22' : t === 'Orange' ? '#d9893e' : t === 'Dessert' ? '#b9832c' : '#3a0d18'
-  const shine = t === 'White' || t === 'Rosé' || t === 'Orange' ? 'rgba(255,255,255,.35)' : 'rgba(255,255,255,.12)'
-  const cap = t === 'Sparkling' ? '#d9b45a' : '#5a1323'
-  const burg = /pinot|gamay|burgund|bourgogne|nebbiolo|barolo|barbaresco|chardonnay|langhe/i.test([w.grape, w.region, w.name].join(' '))
-  const body = t === 'Sparkling'
-    ? 'M24 30c0 8-10 14-10 26v86a6 6 0 0 0 6 6h24a6 6 0 0 0 6-6V56c0-12-10-18-10-26z'
-    : burg
-      ? 'M26 30c0 14-14 22-14 38v74a6 6 0 0 0 6 6h28a6 6 0 0 0 6-6V68c0-16-14-24-14-38z'
-      : 'M26 30v14c0 6-12 8-12 18v80a6 6 0 0 0 6 6h24a6 6 0 0 0 6-6V62c0-10-12-12-12-18V30z'
-  return `<svg class="bottle-svg ${cls}" viewBox="0 0 64 152" aria-hidden="true">
-    <rect x="25" y="4" width="14" height="28" rx="3" fill="${cap}"/>
-    <path d="${body}" fill="${glass}"/>
-    <path d="${body}" fill="url(#shade)" opacity=".55"/>
-    <rect x="18" y="80" width="28" height="36" rx="2" fill="#efe6d2"/>
-    <circle cx="32" cy="91" r="4.5" fill="none" stroke="#8c2440" stroke-width="1.4"/>
-    <rect x="23" y="100" width="18" height="2" rx="1" fill="#3a2a22" opacity=".7"/>
-    <rect x="25" y="105" width="14" height="1.6" rx=".8" fill="#8c2440" opacity=".8"/>
-    <rect x="17" y="58" width="3" height="78" rx="1.5" fill="${shine}"/>
-  </svg>`
+  const t = TCOL[w.type] ? w.type : 'Red', c = TCOL[t]
+  const fizz = t === 'Sparkling'
+    ? `<path d="M16.5 4 H23.5 V24 H16.5 Z" fill="${c}" fill-opacity=".25"/><circle cx="15" cy="86" r="1.6"/><circle cx="22" cy="83" r="1.2"/><circle cx="19" cy="89" r="1"/><circle cx="25" cy="88" r="1.4"/>`
+    : ''
+  return `<svg class="bottle-svg ${cls}" viewBox="0 0 40 100" role="img" aria-label="${t} wine" fill="none" stroke="${c}" stroke-width="2.6" stroke-linejoin="round">
+    <path d="${BOTTLE}"/><line x1="17" y1="13" x2="23" y2="13"/><rect x="11.5" y="56" width="17" height="21" rx="2"/>${fizz}</svg>`
 }

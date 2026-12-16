@@ -4,16 +4,10 @@ import {
   spanText, scoreWord, fmtScore, dots, MONTHS, fmtDate, bottleSvg,
 } from './wine.js'
 import { REG, CEN, mapSvg, inMap } from './map.js'
-import { labelUrl, labelBust, DEMO } from './store.js'
-const labelSrc = id => DEMO ? labelUrl(id) : `${labelUrl(id)}?v=${labelBust(id)}`
 import { I } from './icons.js'
 
-const FALLBACK = `onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'svg-fallback'}))"`
-export const thumb = (w, cls = '') => w.label
-  ? `<img class="label-photo ${cls}" src="${labelSrc(w.id)}" alt="${esc(w.name)} label" loading="lazy" ${FALLBACK}>`
-  : w.img
-    ? `<img class="label-photo ${cls}" src="${esc(w.img)}" alt="${esc(w.name)} bottle" loading="lazy" referrerpolicy="no-referrer" ${FALLBACK}>`
-    : bottleSvg(w, cls)
+// The client chose drawn bottle icons over photos for every wine.
+export const thumb = (w, cls = '') => /big|huge/.test(cls) ? `<span class="bcirc ${cls}">${bottleSvg(w, cls)}</span>` : bottleSvg(w, cls)
 
 // Search links for finding a bottle photo on the web
 const q = w => encodeURIComponent([w.producer, w.name, w.vintage].filter(Boolean).join(' '))
@@ -371,10 +365,6 @@ export function detailView(w, doc) {
     <div class="d-top"><button class="icon-btn" data-close aria-label="Back">${I.back}</button><button class="icon-btn" data-edit="${esc(w.id)}" aria-label="Edit wine">${I.edit}</button></div>
     <div class="d-hero band">${scene()}
       <div class="d-bottle">${thumb(w, 'huge')}</div>
-      <div class="photo-acts">
-        <label class="photo-btn">${I.camera}<span>${w.label ? 'Change photo' : 'Add photo'}</span><input type="file" accept="image/*" data-photo="${esc(w.id)}" hidden></label>
-        <button class="photo-btn" data-imglink="${esc(w.id)}">${w.img && !w.label ? 'Change link' : 'Find photo'}</button>
-      </div>
     </div>
     <div class="d-head">
       <div class="eyebrow spaced">${esc([w.region, w.country].filter(Boolean).join(', '))}</div>

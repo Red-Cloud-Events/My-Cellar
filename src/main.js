@@ -296,7 +296,7 @@ function wineForm(id) {
       <div class="find-row"><input id="fq" type="search" placeholder="Search a wine to fill this in" autocomplete="off" enterkeyhint="search"><button type="button" class="btn small" id="fgo">Search</button></div>
       <div class="find-row"><label class="btn ghost small">${I.upload} Scan label<input type="file" accept="image/*" capture="environment" id="fscan" hidden></label><button type="button" class="btn ghost small" id="fai">Fill the rest with AI</button></div>
       <div id="fres" class="find-res"></div>
-      <input type="hidden" name="img" value=""><input type="hidden" name="note" value="">
+      <input type="hidden" name="note" value="">
     </div>
     ${f('name', 'Wine name', 'text', 'full')}${f('producer', 'Producer', 'text', 'full')}
     ${f('vintage', 'Vintage', 'number')}
@@ -330,10 +330,7 @@ function wineForm(id) {
     let tgt = w
     if (id) Object.assign(w, clean, { u: Date.now() })
     else { tgt = { id: uid(), consumed: 0, rating: 0, added: today(), ...clean, u: Date.now() }; S.doc.wines.push(tgt) }
-    if (d.img && !tgt.label && !tgt.img) tgt.img = d.img
     if (d.note && !tgt.know?.n) tgt.know = { ...(tgt.know || {}), n: d.note }
-    const scan = el.querySelector('#wf')._scan
-    if (scan && !tgt.label) { try { await uploadLabel(tgt.id, scan); tgt.label = 1; delete tgt.img } catch { } }
     commit(); closeSheet(); refreshDetail(); render()
     toast(id ? 'Saved ✓' : 'Added to your cellar ✓')
   })
@@ -367,7 +364,6 @@ function wireFinder(el, w, id) {
         const b = ev.target.closest('.find-hit'); if (!b) return
         const p = list[+b.dataset.i]
         put({ name: p.name, producer: p.producer, country: p.country }, ['name', 'producer', 'country'])
-        if (p.img) form.elements.img.value = p.img
         res.innerHTML = `<p class="find-msg">Filled in ✓ ${aiKey() ? 'Tap <i>Fill the rest with AI</i> for grape, region and more.' : 'Check the details below.'}</p>`
       }
     } catch (e) { err(e.message) }
@@ -391,7 +387,6 @@ function wireFinder(el, w, id) {
     const f = e.target.files[0]; if (!f) return
     let img
     try { img = await shrinkImage(f, 1400) } catch { return err('Could not open that photo.') }
-    form._scan = img
     ai(img)
   })
 }
