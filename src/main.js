@@ -404,6 +404,26 @@ function notesForm(id) {
 }
 
 // ----- find a bottle photo on the web -----
+// One screen to fill in every missing bottle photo: open LCBO per wine, paste the photo address back.
+function missingPicsSheet() {
+  const ws = S.doc.wines.filter(w => !w.label && !w.img)
+  const el = openSheet(`<div class="form"><div class="t-top"><button class="icon-btn" data-close aria-label="Close">${I.close}</button><div class="serif t-title">Missing photos</div></div>
+    <p class="full p small muted">For each bottle: tap <b>LCBO</b>, press and hold the bottle photo, tap <i>Copy image address</i>, come back and paste it in the box. It saves by itself.</p>
+    ${ws.length ? ws.map(w => `<div class="full mp-row" data-id="${esc(w.id)}">
+      <div class="mp-top"><span class="mp-name"><b>${esc(w.name)}</b><small>${esc([w.producer, w.vintage].filter(Boolean).join(', '))}</small></span>
+        ${photoLinks(w).map(([n, u]) => `<a class="btn ghost small" href="${u}" target="_blank" rel="noopener">${n}</a>`).join('')}</div>
+      <div class="find-row"><input type="url" inputmode="url" placeholder="Paste the photo address" autocomplete="off"><span class="pic-prev"></span></div></div>`).join('')
+    : '<p class="full p">Every bottle has a photo ✓</p>'}</div>`, 'form-sheet')
+  el.querySelectorAll('.mp-row input').forEach(inp => inp.addEventListener('input', () => {
+    const row = inp.closest('.mp-row'), prev = row.querySelector('.pic-prev'), v = inp.value.trim()
+    if (!/^https:\/\/\S+$/i.test(v)) { prev.innerHTML = ''; return }
+    const img = new Image(); img.referrerPolicy = 'no-referrer'; img.alt = ''
+    img.onload = () => { const w = W(row.dataset.id); w.img = v; w.label = 0; w.u = Date.now(); commit(); prev.replaceChildren(img); row.classList.add('done'); render(); toast('Photo saved ✓') }
+    img.onerror = () => { prev.innerHTML = '<i>No photo there</i>' }
+    img.src = v
+  }))
+}
+
 function photoLinkSheet(id) {
   const w = W(id)
   const el = openSheet(`<form class="form" id="plf"><div class="t-top"><button type="button" class="icon-btn" data-close aria-label="Close">${I.close}</button><div class="serif t-title">Find a photo</div></div>
@@ -474,6 +494,7 @@ function settingsSheet() {
       <div class="form-acts"><label class="btn ghost small">Choose picture<input type="file" accept="image/*" id="heroPick" hidden></label>${welcomePic() ? '<button class="btn ghost small" data-act="heroclear">Use the vineyard</button>' : ''}</div></div>
     <div class="card full hero-set"><b>AI helper</b><small>Reads wine labels and fills in details when you add a bottle. Uses your own Claude API key (from console.anthropic.com), saved on this phone only. Each scan costs about one or two cents.</small>
       <div class="find-row" style="margin-top:10px"><input id="aiKey" type="password" autocomplete="off" placeholder="sk-ant-…" value="${aiKey() ? '••••••••' : ''}"><button class="btn ghost small" id="aiSave">${aiKey() ? 'Remove' : 'Save'}</button></div></div>
+    <button class="btn ghost full left" data-act="missingpics">${I.camera} Bottles without a photo (${S.doc.wines.filter(w => !w.label && !w.img).length})</button>
     <button class="btn ghost full left" data-act="import">${I.upload} Import from the old app</button>
     <button class="btn ghost full left" data-act="export">${I.download} Download a backup</button>
     <label class="btn ghost full left">${I.upload} Restore from a backup<input type="file" accept=".json,application/json" id="restore" hidden></label>
@@ -570,6 +591,7 @@ document.addEventListener('click', e => {
   const act = t.closest('[data-act]')?.dataset.act
   if (act) e.preventDefault()
   if (act === 'add') return wineForm()
+  if (act === 'missingpics') { closeSheet(); return setTimeout(missingPicsSheet, 280) }
   if (act === 'filters') return filtersSheet()
   if (act === 'settings') return settingsSheet()
   if (act === 'menu') return menuSheet()

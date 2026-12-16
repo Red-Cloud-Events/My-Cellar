@@ -478,3 +478,7 @@ label.filled input, label.filled select { background: #eef0e4 }
 .pic-prev { width: 44px; height: 60px; flex: none; display: grid; place-items: center; background: var(--cream); border-radius: 8px }
 .pic-prev:empty { display: none } .pic-prev img { max-width: 100%; max-height: 100%; mix-blend-mode: multiply } .pic-prev i { font-size: 10px; text-transform: none; letter-spacing: 0 }
 .find-msg .link { background: none; border: 0; padding: 0; font: inherit; color: var(--ink); text-decoration: underline; cursor: pointer }
+.mp-row { display: grid; gap: 8px; padding: 12px 0; border-top: 1px solid var(--rule) }
+.mp-top { display: flex; align-items: center; gap: 8px } .mp-name { flex: 1; min-width: 0 }
+.mp-name b { display: block; font: 400 19px/1.1 var(--serif) } .mp-name small { color: var(--mute); font-size: 12.5px }
+.mp-row.done .mp-name b::after { content: ' ✓'; color: var(--sage) }
