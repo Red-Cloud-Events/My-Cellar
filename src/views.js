@@ -58,25 +58,6 @@ export function nextOrder(wines) {
   return st.sort((a, b) => rank(a.r) - rank(b.r) || (a.r.state === 'young' ? a.r.from - b.r.from : a.r.to - b.r.to) || a.w.name.localeCompare(b.w.name))
 }
 
-function windowCard(w, r) {
-  const y0 = Math.min(r.vintage, r.from - 1), y1 = Math.max(r.to + 1, new Date().getFullYear() + 1)
-  const pos = y => ((y - y0) / (y1 - y0)) * 100
-  const now = new Date(), nowY = now.getFullYear() + (now.getMonth() + now.getDate() / 31) / 12
-  const span = y1 - y0, step = span <= 6 ? 1 : span <= 12 ? 2 : span <= 24 ? 4 : 6
-  const ticks = []
-  for (let y = Math.ceil(y0 / step) * step; y <= y1; y += step) ticks.push(y)
-  return `<div class="card">
-    <div class="card-h">Drinking window${r.estimated ? '<span class="est">estimate</span>' : ''}</div>
-    <div class="wbar">
-      <div class="track"></div>
-      <div class="range" style="left:${pos(r.from)}%;width:${pos(r.to + 1) - pos(r.from)}%"></div>
-      <div class="now" style="left:${Math.min(100, Math.max(0, pos(nowY)))}%"><span>Now</span></div>
-      ${ticks.map(y => `<div class="tick" style="left:${pos(y)}%"><span>${y}</span></div>`).join('')}
-    </div>
-    <div class="wfoot-txt">${r.from}–${r.to}${r.estimated ? ' · set your own in Edit' : ''}</div>
-  </div>`
-}
-
 export function readyLine(r) {
   if (r.state === 'young') return { k: `Ready from ${r.from}`, cls: 'gold', ...spanText(r.days), pre: 'in' }
   if (r.state === 'past') return { k: `Past its best since ${r.to}`, cls: 'crimson', ...spanText(r.days), pre: 'over' }
@@ -106,13 +87,10 @@ export function nextView(doc, idx) {
 }
 
 export function nextBody({ w, r }) {
-  const L = readyLine(r)
   const k = w.know
-  return `<div class="kicker ${L.cls}">${esc(L.k)}</div>
-    <div class="bignum">${L.pre ? `<small>${L.pre}</small>` : ''}${L.n}<span>${L.u}</span></div>
-    ${windowCard(w, r)}
+  return `<div class="d-window left">${esc(bestWindow(r))}${r.estimated ? ' <i>(est.)</i>' : ''}</div>
     ${k?.n ? `<div class="card cream"><div class="cream-h">Tasting notes</div><p class="quote">“${esc(k.n)}”</p>
-      <div class="tags">${[w.type, bodyOf(w) + ' body', w.grape].filter(Boolean).map(t => `<span class="tag">${esc(t)}</span>`).join('')}</div></div>` : ''}
+      <div class="tags">${[w.grape, bodyOf(w) + ' body'].filter(Boolean).map(t => `<span class="tag">${esc(t)}</span>`).join('')}</div></div>` : ''}
     ${k?.t ? `<div class="card"><div class="card-h">For your palate</div><p class="p">${esc(k.t)}</p></div>` : ''}
     <div class="row-btns"><button class="btn wide" data-taste="${esc(w.id)}">Open &amp; taste</button><button class="btn ghost" data-open="${esc(w.id)}">Details</button></div>`
 }
@@ -182,7 +160,7 @@ export function homeView(doc, ui) {
       <button class="hb" data-goto="cellar"><span class="hb-t">Cellar</span><small>${plural(stockN, 'bottle')} in stock</small><i>→</i></button>
       <button class="hb" data-goto="tasted"><span class="hb-t">Tasted</span><small>${plural(W.length, 'wine')} · ${scored} scored</small><i>→</i></button>
     </div>
-    ${up ? (() => { const L = readyLine(up.r); return `<button class="card upnext" data-open="${esc(up.w.id)}"><div class="card-h">Drink next<span class="sv ${L.cls}">${esc(L.k)}</span></div>
+    ${up ? (() => { return `<button class="card upnext" data-open="${esc(up.w.id)}"><div class="card-h">Drink next</div>
       <div class="up-row"><span class="lthumb pic-box">${pic(up.w)}</span><span class="lmain"><b>${esc(up.w.name)}${up.w.vintage ? ' ' + up.w.vintage : ''}</b><small>${esc(up.w.producer || '')}</small></span><i class="arrow">→</i></div></button>` })() : ''}
     ${recent.length ? `<div class="sec-row"><h2 class="sec">Recently</h2><button class="link" data-goto="tasted">See all</button></div>
     <div class="hscroll">${recent.map(w => `<button class="rcard" data-open="${esc(w.id)}">
@@ -365,14 +343,35 @@ export function tastedView(doc, ui) {
   </section>`
 }
 
+
+// Label-style heading: appellation on top, the wine (or estate) as the big title.
+const norm = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[-–]/g, ' ').replace(/\s+/g, ' ').trim()
+const GENERIC = /^(grand cru|premier cru|1er cru|cru bourgeois|grand cru classe|riserva|reserva|gran reserva|crianza|reserve|grande reserve|rosso|bianco|rouge|blanc|superiore|classico|villages|tinto)?$/
+export function headline(w) {
+  const name = w.name || '', reg = norm(w.region), n = norm(name)
+  let app = w.region || w.country || '', title = name, sub = [w.producer, w.vintage]
+  if (reg && n.includes(reg)) {
+    const rest = n.replace(reg, '').trim()
+    if (GENERIC.test(rest) || rest === norm(w.grape)) { app = name; title = w.producer || name; sub = [w.vintage] }
+    else if (n.startsWith(reg)) { app = w.region; title = name.slice(w.region.length).trim() || name }
+    else { app = w.region; title = name }
+  } else if (norm(w.grape) && n === norm(w.grape) && w.producer) { title = w.producer; sub = [w.vintage] }
+  return { app: [app, w.country !== app ? w.country : ''].filter(Boolean).join(', '), title, sub: sub.filter(Boolean).join(', ') }
+}
+export function bestWindow(r) {
+  if (r.state === 'young') return `Best from ${r.from} to ${r.to}`
+  if (r.state === 'past') return `Was best until ${r.to}`
+  return `Best now until ${r.to}`
+}
+
 // ---------- Bottle detail ----------
 export function detailView(w, doc) {
-  const r = readiness(w), L = readyLine(r), k = w.know || {}
+  const r = readiness(w), k = w.know || {}, H = headline(w)
   const last = (w.tastings || []).slice(-1)[0]
   const facts = [
     ['Grape', w.grape], ['Body', bodyOf(w)], ['Price', w.price ? money(w.price, doc.currency) : ''],
     ['In stock', w.qty ? String(w.qty) : '0'], ['Consumed', w.consumed ? plural(w.consumed, 'bottle') : ''],
-    ['Last consumed', fmtDate(w.lastDrunk)], ['Window', `${r.from}–${r.to}${r.estimated ? ' (est.)' : ''}`],
+    ['Last consumed', fmtDate(w.lastDrunk)],
     ['Community', w.ct ? w.ct + ' / 100' : ''], ['Added', fmtDate(w.added)],
   ].filter(f => f[1])
   return `<div class="detail">
@@ -385,11 +384,11 @@ export function detailView(w, doc) {
       </div>`}
     </div>
     <div class="d-head">
-      <div class="eyebrow spaced">${esc([w.region, w.country].filter(Boolean).join(', '))}</div>
-      <h1 class="serif">${esc(w.name)}</h1>
-      <div class="d-sub">${esc([w.producer, w.vintage].filter(Boolean).join(', '))}</div>
-      ${w.grape ? `<div class="d-grape"><span class="eyebrow spaced">Grape</span>${grapeTag(w, 'lg')}</div>` : ''}
-      <div class="tags center">${[w.type, bodyOf(w) + ' body', w.price ? money(w.price, doc.currency) : ''].filter(Boolean).map(t => `<span class="tag">${esc(t)}</span>`).join('')}</div>
+      <div class="eyebrow spaced">${esc(H.app)}</div>
+      <h1 class="serif">${esc(H.title)}</h1>
+      ${H.sub ? `<div class="d-sub">${esc(H.sub)}</div>` : ''}
+      <div class="tags center">${w.grape ? `<span class="tag grape-tag" style="--tc:${TCOL[w.type] || 'var(--sage)'}">${esc(w.grape)}</span>` : ''}${[bodyOf(w) + ' body', w.price ? money(w.price, doc.currency) : ''].filter(Boolean).map(t => `<span class="tag">${esc(t)}</span>`).join('')}</div>
+      <div class="d-window">${esc(bestWindow(r))}${r.estimated ? ' <i>(est.)</i>' : ''}</div>
     </div>
     <div class="pad">
       ${w.consumed > 0 ? `<div class="card score-card" data-score="${esc(w.id)}">
@@ -398,8 +397,6 @@ export function detailView(w, doc) {
         <input type="range" class="rng" id="scoreR" min="0" max="10" step="0.5" value="${w.rating || 0}" style="--p:${(w.rating || 0) * 10}%" aria-label="Score from 0 to 10">
         <div class="rng-l"><span>0</span><span>5</span><span>10</span></div>
       </div>` : ''}
-      <div class="kicker ${L.cls}">${esc(L.k)}</div>
-      ${windowCard(w, r)}
       <div class="card cream">
         <div class="cream-h">Tasting notes<button class="mini" data-notes="${esc(w.id)}" aria-label="Edit your notes">${I.edit}</button></div>
         ${w.notes ? `<p class="quote mine">“${esc(w.notes)}”</p>` : ''}
@@ -407,13 +404,21 @@ export function detailView(w, doc) {
         ${!w.notes && !k.n ? '<p class="quote dim">No notes yet. Tap the pencil to add yours.</p>' : ''}
         ${last?.aromas?.length ? `<div class="tags">${last.aromas.map(a => `<span class="tag">${esc(a)}</span>`).join('')}</div>` : ''}
       </div>
-      ${k.k ? `<div class="card"><div class="card-h">Good to know</div><p class="p">${esc(k.k)}</p></div>` : ''}
-      ${k.t ? `<div class="card"><div class="card-h">For your palate</div><p class="p">${esc(k.t)}</p></div>` : ''}
+      ${k.k ? `<div class="card"><div class="card-h">Information</div><p class="p">${esc(k.k)}</p></div>` : ''}
+      ${k.t || k.p || k.s || k.c ? `<div class="card"><div class="card-h">For your palate</div>${k.t ? `<p class="p">${esc(k.t)}</p>` : ''}
+        ${k.p || k.s || k.c ? `<dl class="tips">${[['Pair with', k.p], ['Serve', k.s], ['In your cellar', k.c]].filter(x => x[1]).map(([a, b]) => `<div><dt>${a}</dt><dd>${esc(b)}</dd></div>`).join('')}</dl>` : ''}</div>` : ''}
       <div class="card facts">${facts.map(([a, b]) => `<div><span>${a}</span><b>${esc(b)}</b></div>`).join('')}</div>
       ${(w.tastings || []).length ? `<div class="card"><div class="card-h">Your tastings</div>
         ${[...w.tastings].reverse().map(t => `<div class="trow"><div><b>${fmtDate(t.d)}</b>${t.score > 0 ? `<span class="lscore sm">${fmtScore(t.score)}</span>` : ''}</div>
           <small>${esc([t.hue, ...(t.aromas || [])].filter(Boolean).join(' · '))}</small>
           ${t.notes ? `<p>“${esc(t.notes)}”</p>` : ''}</div>`).join('')}</div>` : ''}
+      ${k.m ? `<section class="maker"><div class="eyebrow spaced">The winemaker</div><h2 class="serif">${esc(w.producer || H.title)}</h2><p class="p">${esc(k.m)}</p></section>`
+        : `<div class="card deepen"><div class="card-h">More about this wine</div><p class="p small">The winemaker's story, food pairings, serving tips and how it compares to the rest of your cellar.</p>
+        <button class="btn ghost small" data-deepen="${esc(w.id)}">Write it with AI</button></div>`}
+      ${w.region || w.country ? `<section class="region-card"><div class="eyebrow spaced">The region</div>
+        <div class="regmap" data-regmap></div>
+        <div class="rm-cap"><h2 class="serif">${esc(w.region || w.country)}</h2><span class="rm-coord">${esc(w.region && w.country ? w.country : '')}</span></div>
+        ${k.r ? `<p class="p">${esc(k.r)}</p>` : ''}</section>` : ''}
     </div>
     <div class="d-actions">
       ${inStock(w)
