@@ -98,7 +98,7 @@ export function nextBody({ w, r }) {
 function onboarding() {
   return `<section class="hero onboard">
     <div class="hero-bar">${menuBtn}<span></span><span></span></div>
-    <div class="lockup"><span>My</span><b>Cellar</b></div>
+    <div class="lockup one"><b>Decant</b></div>
     <p class="lead">Welcome. Your cellar is empty.</p>
     <div class="ob-cards">
       <button class="ob" data-act="import"><b>Bring over my old cellar</b><small>Upload the handover zip from the old app: wines, scores and label photos.</small></button>
@@ -193,7 +193,7 @@ export function homeView(doc, ui) {
   const photo = window.MC_HOME_URL || window.MC_SEED?.homePic
   return `<section class="hero band home-hero${photo ? ' has-photo' : ''}">${photo ? `<img class="scene hero-photo" src="${esc(photo)}" alt="">` : scene()}
     <div class="hero-bar">${menuBtn}<h1 class="title-center visually-hidden">Home</h1><span></span></div>
-    <div class="lockup"><span>My</span><b>Cellar</b></div>
+    <div class="lockup one"><b>Decant</b></div>
     <div class="home-stats"><div><b>${stockN}</b><span>In stock</span></div><div><b>${bottles}</b><span>Consumed</span></div><div><b>${all.length}</b><span>Regions</span></div></div>
   </section>
   <section class="pad">

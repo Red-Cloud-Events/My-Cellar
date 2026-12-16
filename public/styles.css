@@ -637,3 +637,12 @@ label.filled input, label.filled select { background: #eef0e4 }
   .welcome.cover .lockup span { font-size: 84px } .welcome.cover .lockup b { font-size: 108px }
   .welcome.cover .enter { padding: 12px 28px; font-size: 12px }
 }
+
+/* ---------- Decant wordmark ---------- */
+.lockup.one b { font-size: 74px; letter-spacing: .04em }
+.welcome.cover .lockup.one b { font-size: 104px; line-height: .9; letter-spacing: .05em }
+.cover-blurb { margin: 0; max-width: 320px; font: italic 400 16.5px/1.5 var(--text); color: rgba(245, 245, 238, .88) }
+@media (min-width: 900px) {
+  .welcome.cover .lockup.one b { font-size: 150px }
+  .cover-blurb { font-size: 19px; max-width: 460px }
+}

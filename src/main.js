@@ -68,7 +68,8 @@ function welcomeView() {
     ${hero ? `<img class="cover-pic" src="${esc(hero)}" alt="">` : scene()}
     <div class="cover-in">
       <span class="cover-hi">Welcome back${name ? `, <b>${esc(name)}</b>` : ''}</span>
-      <div class="lockup"><span>My</span><b>Cellar</b></div>
+      <div class="lockup one"><b>Decant</b></div>
+      <p class="cover-blurb">Every bottle you own, the moment to open it,<br>and why you loved it.</p>
       <button class="btn enter" data-act="enter">Enter the cellar</button>
     </div></main>`
 }
@@ -82,7 +83,7 @@ function authView(mode = 'login', msg = '') {
   }[mode]
   app.innerHTML = `<main class="auth">
     ${(hero => hero ? `<div class="auth-band photo"><img class="hero-pic" src="${esc(hero)}" alt="">` : `<div class="auth-band band">${scene()}`)(welcomePic())}
-      <div class="lockup"><span>My</span><b>Cellar</b></div>
+      <div class="lockup one"><b>Decant</b></div>
       <p class="lead">Your bottles. Your palate.</p>
     </div>
     ${DEMO ? '<p class="demo-note">Preview: any email and password will do. Nothing leaves this browser.</p>' : ''}
@@ -567,7 +568,7 @@ function menuSheet() {
   const st = S.doc.wines.filter(inStock).reduce((a, w) => a + w.qty, 0)
   const drunk = S.doc.wines.reduce((a, w) => a + (w.consumed || 0), 0)
   openSheet(`<nav class="menu">
-    <div class="t-top"><button class="icon-btn plain" data-close aria-label="Close menu">${I.close}</button><span class="menu-brand">My Cellar</span><span></span></div>
+    <div class="t-top"><button class="icon-btn plain" data-close aria-label="Close menu">${I.close}</button><span class="menu-brand">Decant</span><span></span></div>
     <div class="menu-links">${TABS.map(([k, l]) => `<button data-go="${k}" class="${ui.tab === k ? 'on' : ''}">${l}</button>`).join('')}
       <button class="soft" data-go="add">Add a bottle</button><button class="soft" data-go="account">Account</button></div>
     <div class="menu-foot"><span>${st} in stock</span><span>${drunk} bottles consumed</span></div></nav>`, 'menu-sheet')
@@ -608,7 +609,7 @@ function settingsSheet() {
     const f = e.target.files[0]; if (!f) return
     try {
       const d = JSON.parse(await f.text())
-      if (!Array.isArray(d.wines)) throw new Error('Not a My Cellar backup')
+      if (!Array.isArray(d.wines)) throw new Error('Not a Decant backup')
       if (!(await ask('Replace your cellar?', `This backup has ${d.wines.length} wines.`, 'Replace'))) return
       S.doc = { ...S.doc, ...d, u: Date.now() }; S.doc.wines.forEach(w => { w.u = Date.now() }); commit(); closeAll(); render(); toast('Backup restored ✓')
     } catch (err) { toast(err.message, true) }

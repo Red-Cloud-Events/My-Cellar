@@ -1,6 +1,6 @@
 {
-  "name": "My Cellar",
-  "short_name": "My Cellar",
+  "name": "Decant",
+  "short_name": "Decant",
   "description": "Your wine cellar, tastings and scores.",
   "start_url": "/",
   "scope": "/",
