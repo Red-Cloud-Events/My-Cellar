@@ -744,6 +744,23 @@ async function start() {
   if (user) start(); else authView()
 })()
 
+// Keep phones on the newest version: when the app opens or comes back to the front, check for a newer
+// build and reload once if there is one (home-screen apps otherwise keep showing an old copy).
+const myV = document.querySelector('meta[name="mc-v"]')?.content
+async function checkVersion() {
+  if (!myV || location.hostname === 'localhost') return
+  try {
+    const html = await (await fetch('/?v=' + Date.now(), { cache: 'no-store' })).text()
+    const v = html.match(/name="mc-v" content="([^"]+)"/)?.[1]
+    if (v && v !== myV && sessionStorage.getItem('mc-reloaded') !== v) { sessionStorage.setItem('mc-reloaded', v); location.reload() }
+  } catch { /* offline */ }
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkVersion() })
+window.addEventListener('pageshow', e => { if (e.persisted) checkVersion() })
+checkVersion()
+// With sign-in off there is no offline copy: remove any old one left from earlier versions.
+if (DEMO && 'serviceWorker' in navigator) navigator.serviceWorker.getRegistrations().then(rs => rs.forEach(r => r.unregister())).catch(() => {})
+
 if (!DEMO && 'serviceWorker' in navigator && location.hostname !== 'localhost') {
   window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}))
 }
