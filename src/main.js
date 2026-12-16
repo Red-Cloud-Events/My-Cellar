@@ -3,10 +3,11 @@ import {
   requestPasswordRecovery, updateUser, MissingIdentityError,
 } from '@netlify/identity'
 import { S, DEMO, onChange, loadLocal, clearLocal, pull, commit, setOwner, uploadLabel, deleteLabel, shrinkImage } from './store.js'
-import { nextView, nextBody, nextOrder, cellarView, tastedView, detailView, homeView, avatar, AVATARS, topRegions, VINT_YEARS, homeMap, regionPoints, regionPanel, regionChips, FKEYS, fval, scene, photoLinks } from './views.js'
+import { nextView, nextBody, nextOrder, cellarView, tastedView, detailView, homeView, avatar, AVATARS, topRegions, VINT_YEARS, vintageChart, homeMap, regionPoints, regionPanel, regionChips, FKEYS, fval, scene, photoLinks } from './views.js'
 import { importHandover } from './importer.js'
 import { aiFill, aiKey, AI_KEY, aiDeepen, aiStyle, aiVintages } from './lookup.js'
 import { mountRegionMap } from './regionmap.js'
+import { reveal, countUp, pills, flipCapture, flipPlay, barCapture, barPlay, zoomSvg, scrollChrome, softImages, swipeToClose, reduced } from './motion.js'
 import { TYPES, BODIES, esc, uid, today, scoreWord, fmtScore, aromasFor, huesFor, bodyOf, inStock } from './wine.js'
 import { I } from './icons.js'
 
@@ -37,7 +38,7 @@ function toast(msg, bad) {
   el.textContent = msg
   el.className = 'toast show' + (bad ? ' bad' : '')
   clearTimeout(toastT)
-  toastT = setTimeout(() => el.classList.remove('show'), bad ? 4000 : 1800)
+  toastT = setTimeout(() => el.classList.remove('show'), bad ? 4000 : 2400)
 }
 
 // ---------- sync status ----------
@@ -131,16 +132,31 @@ async function onAuthSubmit(form) {
 
 // ---------- app shell ----------
 const TABS = [['home', 'Home', I.clock], ['cellar', 'Cellar', I.box], ['tasted', 'Tasted', I.star]]
+let lastTab = null
+// Leave the current page quickly, then draw the next one.
+function goTab(k) {
+  const sc = $('.screen')
+  if (k === ui.tab || !sc || reduced()) { ui.tab = k; render(); window.scrollTo(0, 0); return }
+  sc.classList.add('leave')
+  setTimeout(() => { ui.tab = k; render(); window.scrollTo(0, 0) }, 160)
+}
 function render() {
   if (!user) return authView()
   document.body.dataset.tab = ui.tab
   const keepQ = document.activeElement?.id === 'fQ'
   const scrollY = window.scrollY
+  const fresh = ui.tab !== lastTab; lastTab = ui.tab
+  const listBefore = !fresh && keepQ ? flipCapture(app, '.list [data-open]') : null
+  const barsBefore = !fresh && ui.tab === 'tasted' ? barCapture(app) : null
   const view = ui.tab === 'cellar' ? cellarView(S.doc, ui) : ui.tab === 'tasted' ? tastedView(S.doc, ui) : homeView(S.doc, ui)
   app.innerHTML = `<main class="screen">${view}<div class="sync ${S.status}" id="sync">${statusText()}</div></main>
     <nav class="tabbar"><div class="tabs">${TABS.map(([k, l, ic]) => `<button data-tab="${k}" class="${ui.tab === k ? 'on' : ''}">${ic}<span>${l}</span></button>`).join('')}</div>
     <button class="fab" data-act="add" aria-label="Add a bottle">${I.plus}</button></nav>`
   if (keepQ) { const q = $('#fQ'); q.focus(); q.setSelectionRange(q.value.length, q.value.length); window.scrollTo(0, scrollY) }
+  // motion: a new page fades up with its content arriving in turn; a re-draw of the same page stays still
+  pills(app); softImages(app)
+  if (fresh) { if (!reduced()) $('.screen')?.classList.add('enter'); reveal(app); countUp(app) }
+  else { flipPlay(app, '.list [data-open]', listBefore); barPlay(app, barsBefore) }
   if (ui.tab === 'home') autoStyle()
   if (ui.tab === 'tasted') autoVintages()
 }
@@ -224,15 +240,20 @@ function openSheet(html, cls = '', onMount) {
   el.innerHTML = `<div class="sheet-in">${html}</div>`
   document.body.appendChild(el)
   document.body.classList.add('locked')
+  stack[stack.length - 1]?.el.classList.add('under')
   stack.push({ el, onMount })
+  el.getBoundingClientRect()
   requestAnimationFrame(() => el.classList.add('open'))
   onMount?.(el)
+  softImages(el); swipeToClose(el, () => { if (stack[stack.length - 1]?.el === el) closeSheet() })
   return el
 }
 function closeSheet() {
   const s = stack.pop(); if (!s) return
+  s.el.style.transform = ''
   s.el.classList.remove('open')
-  setTimeout(() => s.el.remove(), 260)
+  stack[stack.length - 1]?.el.classList.remove('under')
+  setTimeout(() => s.el.remove(), 360)
   if (!stack.length) document.body.classList.remove('locked')
 }
 function closeAll() { while (stack.length) closeSheet() }
@@ -244,7 +265,7 @@ function refreshDetail() {
     const sc = top.el.scrollTop
     top.el.querySelector('.sheet-in').innerHTML = detailView(w, S.doc, isWriting(w.id))
     top.el.scrollTop = sc
-    wireScore(top.el, w); wireRegion(top.el, w)
+    wireScore(top.el, w); wireRegion(top.el, w); softImages(top.el)
   }
 }
 
@@ -266,7 +287,7 @@ function autoNotes(w) {
   aiDeepen(w, S.doc.wines, S.doc.profile || '')
     .then(d => { w.know = { ...(w.know || {}), ...d, k: d.k || w.know?.k || '', t: d.t || w.know?.t || '' }; w.u = Date.now(); commit() })
     .catch(e => console.warn('notes', e.message))
-    .finally(() => { writing.delete(w.id); refreshDetail() })
+    .finally(() => { writing.delete(w.id); refreshDetail(); stack[stack.length - 1]?.el.querySelectorAll('.maker, .tips').forEach(x => x.classList.add('fresh')) })
 }
 
 function wireScore(el, w) {
@@ -276,7 +297,8 @@ function wireScore(el, w) {
     const v = +r.value
     r.style.setProperty('--p', v * 10 + '%')
     el.querySelector('#scoreN').textContent = fmtScore(v)
-    el.querySelector('#scoreW').textContent = scoreWord(v)
+    const sw = el.querySelector('#scoreW'), word = scoreWord(v)
+    if (sw.textContent !== word) { sw.style.opacity = 0; setTimeout(() => { sw.textContent = word; sw.style.opacity = 1 }, 120) }
     el.querySelector('#sv').textContent = ''
     clearTimeout(t)
     t = setTimeout(() => {
@@ -325,14 +347,19 @@ function tastingSession(id) {
       ${st.step < 4 ? `<button class="link" data-tstep="4">Skip to score</button><button class="btn" data-tstep="1">Next</button>` : '<button class="btn" data-tsave>Save tasting</button>'}</div>
   </div>`
   const el = openSheet(html(), 'taste-sheet')
-  const redraw = () => { el.querySelector('.sheet-in').innerHTML = html(); el.scrollTop = 0 }
+  const redraw = (dir = 0, oldHue) => {
+    const si = el.querySelector('.sheet-in'); si.innerHTML = html(); el.scrollTop = 0
+    const body = si.querySelector('.taste') || si.firstElementChild
+    if (dir && body) { body.querySelectorAll(':scope > :not(.t-top):not(.prog)').forEach(x => x.classList.add(dir > 0 ? 'taste-step-in' : 'taste-step-back')) }
+    const hue = si.querySelector('.hue'); if (hue && oldHue) { const nh = hue.style.getPropertyValue('--h'); hue.style.setProperty('--h', oldHue); requestAnimationFrame(() => requestAnimationFrame(() => hue.style.setProperty('--h', nh))) }
+  }
   el.addEventListener('click', e => {
     const t = e.target
-    const h = t.closest('[data-hue]'); if (h) { st.hue = h.dataset.hue; st.hueC = h.dataset.c; redraw(); return }
+    const h = t.closest('[data-hue]'); if (h) { const old = el.querySelector('.hue')?.style.getPropertyValue('--h'); st.hue = h.dataset.hue; st.hueC = h.dataset.c; redraw(0, old); return }
     const a = t.closest('[data-aroma]'); if (a) { const v = a.dataset.aroma; st.aromas.has(v) ? st.aromas.delete(v) : st.aromas.add(v); a.classList.toggle('on'); return }
     const s = t.closest('[data-tstep]'); if (s) {
       if (st.step === 4) { st.notes = el.querySelector('#tsNotes')?.value || st.notes }
-      const v = +s.dataset.tstep; st.step = v === 4 ? 4 : Math.min(4, Math.max(1, st.step + v)); redraw(); return
+      const v = +s.dataset.tstep, was = st.step; st.step = v === 4 ? 4 : Math.min(4, Math.max(1, st.step + v)); redraw(Math.sign(st.step - was)); return
     }
     if (t.closest('[data-tsave]')) {
       st.notes = el.querySelector('#tsNotes').value.trim()
@@ -432,7 +459,7 @@ function wineForm(id) {
 // Search box, label scan and AI fill at the top of the add-wine form.
 function wireFinder(el, w, id) {
   const form = el.querySelector('#wf'), res = el.querySelector('#fres'), q = el.querySelector('#fq')
-  const busy = (on, msg = '') => { res.innerHTML = on ? `<p class="find-msg">${esc(msg)}</p>` : ''; el.querySelectorAll('#fgo,#fai').forEach(b => b.disabled = on) }
+  const busy = (on, msg = '') => { res.innerHTML = on ? `<p class="find-msg">${esc(msg)}</p>` : ''; el.querySelector('.finder')?.classList.toggle('working', on); el.querySelectorAll('#fgo,#fai').forEach(b => b.disabled = on) }
   const err = m => { res.innerHTML = `<p class="find-msg bad">${esc(m)}</p>` }
   // Fill empty fields only, unless force is set for that field.
   const put = (data, force = []) => {
@@ -440,7 +467,7 @@ function wireFinder(el, w, id) {
     for (const [k, v] of Object.entries(data)) {
       const inp = form.elements[k]; if (!inp || v === '' || v == null) continue
       const empty = !inp.value || (k === 'type' && !id && !form._typed)
-      if (empty || force.includes(k)) { inp.value = v; n++; inp.closest('label')?.classList.add('filled') }
+      if (empty || force.includes(k)) { inp.value = v; const lb = inp.closest('label'); if (lb) { lb.classList.remove('filled'); lb.style.setProperty('--fd', n * 70 + 'ms'); void lb.offsetWidth; lb.classList.add('filled') } n++ }
     }
     return n
   }
@@ -544,7 +571,8 @@ function pickRegion(k) {
   ui.reg = ui.reg === k ? '' : k
   const W = S.doc.wines.filter(w => w.consumed > 0), { pts, beyond } = regionPoints(W)
   const m = $('#homeMap'); if (!m) return
-  m.innerHTML = homeMap(pts, ui.reg)
+  const vb = m.querySelector('svg')?.getAttribute('viewBox')
+  m.innerHTML = homeMap(pts, ui.reg); zoomSvg(m.querySelector('svg'), vb)
   $('#regChips').innerHTML = regionChips([...pts, ...beyond], ui.reg)
   $('#regPanel').innerHTML = regionPanel(S.doc, ui.reg)
   if (ui.reg) m.scrollIntoView({ behavior: 'smooth', block: 'start' })
@@ -659,21 +687,26 @@ document.addEventListener('click', e => {
   if (t.closest('[data-close]')) return closeSheet()
   const go = t.closest('[data-go]'); if (go) {
     const k = go.dataset.go; closeAll()
-    if (k === 'add') return setTimeout(() => wineForm(), 280)
-    if (k === 'account') return setTimeout(settingsSheet, 280)
-    ui.tab = k; render(); window.scrollTo(0, 0); return
+    if (k === 'add') return setTimeout(() => wineForm(), 360)
+    if (k === 'account') return setTimeout(settingsSheet, 360)
+    return goTab(k)
   }
-  const tab = t.closest('.tabs [data-tab]'); if (tab) { closeAll(); ui.tab = tab.dataset.tab; render(); window.scrollTo(0, 0); return }
+  const tab = t.closest('.tabs [data-tab]'); if (tab) { closeAll(); return goTab(tab.dataset.tab) }
   const taste = t.closest('[data-taste]'); if (taste) return tastingSession(taste.dataset.taste)
   const edit = t.closest('[data-edit]'); if (edit) return wineForm(edit.dataset.edit)
   const notes = t.closest('[data-notes]'); if (notes) return notesForm(notes.dataset.notes)
-  const gt = t.closest('[data-goto]'); if (gt) { closeAll(); ui.tab = gt.dataset.goto; render(); window.scrollTo(0, 0); return }
+  const gt = t.closest('[data-goto]'); if (gt) { closeAll(); return goTab(gt.dataset.goto) }
   const rg = t.closest('[data-reg]'); if (rg) return pickRegion(rg.dataset.reg)
   const il = t.closest('[data-imglink]'); if (il) return photoLinkSheet(il.dataset.imglink)
   const ab = t.closest('[data-addbottle]'); if (ab) {
-    const w = W(ab.dataset.addbottle); w.qty = (w.qty || 0) + 1; w.u = Date.now(); commit(); refreshDetail(); render(); return toast(`${w.qty} in your cellar ✓`)
+    const w = W(ab.dataset.addbottle); w.qty = (w.qty || 0) + 1; w.u = Date.now(); commit(); refreshDetail(); render(); [...(stack[stack.length - 1]?.el.querySelectorAll('.facts div') || [])].find(d => d.firstElementChild?.textContent === 'In stock')?.querySelector('b')?.classList.add('bump'); return toast(`${w.qty} in your cellar ✓`)
   }
-  const vc = t.closest('[data-vc]'); if (vc) { ui.vsel = ui.vsel === vc.dataset.vc ? '' : vc.dataset.vc; const y = window.scrollY; render(); window.scrollTo(0, y); return }
+  const vc = t.closest('[data-vc]'); if (vc) {
+    ui.vsel = ui.vsel === vc.dataset.vc ? '' : vc.dataset.vc
+    document.querySelectorAll('.vc.on').forEach(x => x.classList.remove('on')); if (ui.vsel) vc.classList.add('on')
+    const note = $('.vnote'); if (note) { const tmp = document.createElement('div'); tmp.innerHTML = vintageChart(S.doc, ui); note.innerHTML = tmp.querySelector('.vnote')?.innerHTML || '' }
+    return
+  }
   const open = t.closest('[data-open]'); if (open && !t.closest('.photo-btn')) return openDetail(open.dataset.open)
   const st = t.closest('#stSeg button'); if (st) { ui.status = st.dataset.k; ui.type = ''; return render() }
   const ts = t.closest('#tasteSeg button'); if (ts) { ui.taste = ts.dataset.k; return render() }
@@ -683,11 +716,11 @@ document.addEventListener('click', e => {
   if (act === 'add') return wineForm()
   if (act === 'profile') return profileSheet()
   if (act === 'peakall') { ui.peakAll = !ui.peakAll; const y = window.scrollY; render(); window.scrollTo(0, y); return }
-  if (act === 'missingpics') { closeSheet(); return setTimeout(missingPicsSheet, 280) }
+  if (act === 'missingpics') { closeSheet(); return setTimeout(missingPicsSheet, 360) }
   if (act === 'filters') return filtersSheet()
   if (act === 'settings') return settingsSheet()
   if (act === 'menu') return menuSheet()
-  if (act === 'enter') return start()
+  if (act === 'enter') { const w = $('.welcome'); if (!w || reduced()) return start(); w.classList.add('leaving'); return setTimeout(start, 380) }
   if (act === 'seecellar') { closeAll(); ui.tab = 'home'; render(); window.scrollTo(0, 0); return }
   if (act === 'heroclear') { try { localStorage.removeItem(HERO_KEY) } catch { } closeAll(); return toast('Back to the vineyard ✓') }
   if (act === 'import') return importSheet()
@@ -728,6 +761,7 @@ async function start() {
   render()
 }
 
+scrollChrome()
 ;(async function boot() {
   if (DEMO) {
     if (window.MC_NOLOGIN) { user = { id: 'demo', email: 'Sign-in is off' }; loadLocal('demo'); return welcomeView() }

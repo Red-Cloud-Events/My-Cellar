@@ -8,6 +8,8 @@
   --text: 'Source Serif 4', 'Tiempos Text', Georgia, serif;
   --sans: Inter, 'Söhne', 'Helvetica Neue', Arial, sans-serif;
   --mono: 'IBM Plex Mono', 'Söhne Mono', ui-monospace, Menlo, monospace;
+  --ease-silk: cubic-bezier(.22, 1, .36, 1); --ease-glide: cubic-bezier(.65, 0, .35, 1); --ease-exit: cubic-bezier(.4, 0, 1, 1);
+  --t-micro: 180ms; --t-state: 320ms; --t-surface: 520ms; --t-scene: 1200ms;
   --safe-b: env(safe-area-inset-bottom, 0px); --safe-t: env(safe-area-inset-top, 0px);
   --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .1 0 0 0 0 .09 0 0 0 0 .02 0 0 0 .5 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
 }
@@ -221,10 +223,10 @@ h1, h2, h3 { margin: 0; font-weight: 400 }
 .lscore.sm { display: inline-block; min-width: 0; font-size: 17px; margin-left: 8px }
 
 /* ---------- sheets ---------- */
-.sheet { position: fixed; inset: 0; z-index: 50; background: var(--cream); overflow-y: auto; overscroll-behavior: contain; transform: translateY(100%); transition: transform .28s cubic-bezier(.2, .8, .2, 1) }
-.sheet.open { transform: none }
+.sheet { position: fixed; inset: 0; z-index: 50; background: var(--cream); overflow-y: auto; overscroll-behavior: contain; transform: translateY(100%); transition: transform 340ms var(--ease-exit), scale var(--t-surface) var(--ease-glide), filter var(--t-surface) var(--ease-glide); will-change: transform }
+.sheet.open { transform: none; transition: transform var(--t-surface) var(--ease-silk), scale var(--t-surface) var(--ease-glide), filter var(--t-surface) var(--ease-glide) }
 .sheet-in { max-width: 560px; margin: 0 auto; min-height: 100%; padding-bottom: calc(110px + var(--safe-b)) }
-.detail-sheet { transform: translateX(100%) } .detail-sheet.open { transform: none }
+/* bottle page opens like every other panel: up from the bottom */
 .d-top { position: sticky; top: 0; z-index: 6; display: flex; justify-content: space-between; padding: calc(10px + var(--safe-t)) 18px 0; color: var(--cream); height: 0; overflow: visible }
 .d-top .icon-btn { border-color: rgba(245, 245, 238, .6); background: rgba(67, 74, 56, .45); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px) }
 .d-hero { padding: calc(70px + var(--safe-t)) 20px 18px; display: grid; justify-items: center }
@@ -265,7 +267,7 @@ h1, h2, h3 { margin: 0; font-weight: 400 }
 .t-step { text-align: right } .t-step .kicker { margin: 0; color: var(--mute) }
 .t-title { font: 400 clamp(32px, 9vw, 44px)/.95 var(--serif); text-transform: uppercase }
 .prog { height: 1px; background: var(--line2); margin: 6px 0 18px }
-.prog i { display: block; height: 2px; margin-top: -.5px; background: var(--ink); transition: width .3s }
+.prog i { display: block; height: 2px; margin-top: -.5px; background: var(--ink); transition: width 480ms var(--ease-glide) }
 .t-wine { text-align: center; font: italic 400 20px var(--text); margin-bottom: 8px }
 .t-wine small { display: block; font: 13px var(--sans); font-style: normal; color: var(--mute) }
 .hue-row { display: flex; align-items: center; justify-content: center; gap: 22px; margin: 22px 0 }
@@ -341,8 +343,8 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent) }
 
 .sync { text-align: center; font: 400 11px var(--mono); color: var(--mute); margin: 30px 0 0 }
 .sync.error { color: var(--accent) }
-.toast { position: fixed; left: 50%; bottom: calc(86px + var(--safe-b)); transform: translate(-50%, 20px); z-index: 80; padding: 10px 18px; border-radius: 999px; background: var(--ink); color: var(--cream); font: 500 12.5px var(--sans); opacity: 0; pointer-events: none; transition: .25s; max-width: calc(100% - 40px); text-align: center }
-.toast.show { opacity: 1; transform: translate(-50%, 0) } .toast.bad { background: var(--accent) }
+.toast { position: fixed; left: 50%; bottom: calc(86px + var(--safe-b)); transform: translate(-50%, 20px); z-index: 80; padding: 10px 18px; border-radius: 999px; background: var(--ink); color: var(--cream); font: 500 12.5px var(--sans); opacity: 0; pointer-events: none; transition: opacity 260ms var(--ease-exit), transform 260ms var(--ease-exit); max-width: calc(100% - 40px); text-align: center }
+.toast { transform: translate(-50%, 16px) } .toast.show { opacity: 1; transform: translate(-50%, 0); transition: opacity 420ms var(--ease-silk), transform 420ms var(--ease-silk) } .toast.bad { background: var(--accent) }
 .svg-fallback { display: block; width: 60%; height: 70%; background: rgba(245, 245, 238, .2) }
 
 @media (min-width: 900px) {
@@ -352,7 +354,6 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent) }
   .bignum { font-size: 70px } .slide-info h2 { font-size: 32px }
   .kpis { grid-template-columns: repeat(2, 1fr) } .kpi:nth-child(3) { border-left: 0; padding-left: 0 } .bar { grid-template-columns: 96px 1fr 46px }
 }
-@media (prefers-reduced-motion: reduce) { * { transition: none !important } }
 .demo-note { margin: 0 0 6px; font-size: 13px; color: var(--mute); text-align: center; max-width: 360px }
 .ask { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; padding: 20px; background: rgba(22, 22, 21, .45) }
 .ask-box { width: 100%; max-width: 380px; background: var(--cream); border: 1px solid var(--ink); padding: 22px }
@@ -645,4 +646,138 @@ label.filled input, label.filled select { background: #eef0e4 }
 @media (min-width: 900px) {
   .welcome.cover .lockup.one b { font-size: 150px }
   .cover-blurb { font-size: 19px; max-width: 460px }
+}
+
+
+/* =====================================================================
+   Motion: arrive slowly, leave quickly, never bounce.
+   ===================================================================== */
+/* page behind a panel sinks back slightly */
+.screen, .tabbar { transition: transform var(--t-surface) var(--ease-glide), filter var(--t-surface) var(--ease-glide), opacity var(--t-state) }
+body.locked .screen { transform: scale(.98); filter: brightness(.7); transform-origin: 50% 0 }
+body.locked .tabbar { opacity: 0; pointer-events: none }
+.sheet.under { scale: .97; filter: brightness(.85) }
+.sheet.dragging { transition: none }
+
+/* page switch */
+.screen.enter { animation: mc-page 360ms var(--ease-silk) both }
+@keyframes mc-page { from { opacity: 0; transform: translateY(8px) } to { opacity: 1; transform: none } }
+.screen.leave { opacity: 0; transition: opacity 160ms var(--ease-exit) }
+
+/* content arriving */
+.rv { opacity: 0; transform: translateY(10px); transition: opacity 520ms var(--ease-silk) var(--d, 0ms), transform 520ms var(--ease-silk) var(--d, 0ms) }
+.rv.in { opacity: 1; transform: none }
+.grow { transition: transform 750ms var(--ease-silk) calc(var(--gd, 0ms) + 120ms) }
+.bar .fill.grow, .split > div.grow, .pk-track i.grow { transform-origin: 0 50%; display: block }
+.pk-col i.grow, .hist i.grow { transform-origin: 50% 100% }
+.rv:not(.in) .bar .fill.grow, .rv:not(.in) .split > div.grow, .rv:not(.in) .pk-track i.grow { transform: scaleX(0) }
+.rv:not(.in) .pk-col i.grow, .rv:not(.in) .hist i.grow { transform: scaleY(0) }
+.vc.grow { transition: opacity 400ms var(--ease-silk) calc(var(--gd, 0ms) * .75), transform var(--t-state) var(--ease-silk), box-shadow var(--t-state) }
+.rv:not(.in) .vc.grow { opacity: 0 }
+.pk-now { animation: mc-fade 300ms 650ms both }
+@keyframes mc-fade { from { opacity: 0 } }
+
+/* one sliding pill: tab bar and segmented choices */
+.has-pill { position: relative; isolation: isolate }
+.has-pill > .slider { position: absolute; left: 0; top: 0; z-index: -1; border-radius: 999px; pointer-events: none; transition: transform 420ms var(--ease-glide), width 420ms var(--ease-glide), height 420ms var(--ease-glide), opacity var(--t-micro) }
+.tabs.has-pill > .slider { background: var(--sage) }
+.tabs.has-pill button.on { background: transparent }
+.seg.has-pill > .slider { background: var(--ink) }
+.seg.has-pill button.on { background: transparent }
+.seg button, .tabs button { transition: color var(--t-state) var(--ease-silk), background-color var(--t-state) var(--ease-silk), transform 120ms ease-out }
+.tabs button:active, .seg button:active { transform: scale(.97) }
+
+/* tab bar tucks away while reading down the page */
+.tabbar { transition: transform 360ms var(--ease-glide), opacity var(--t-state) }
+.tabbar.tucked { transform: translate(-50%, calc(100% + 30px)) }
+
+/* presses and hovers */
+.btn { transition: transform 120ms ease-out, background-color var(--t-micro), color var(--t-micro), border-color var(--t-micro) }
+.btn:active, .icon-btn:active { transform: scale(.98) }
+.icon-btn { transition: transform 120ms ease-out, background-color var(--t-micro) }
+.icon-btn:active { transform: scale(.94) }
+.fab:active { transform: scale(.94) }
+.hb { transition: background-color var(--t-state) var(--ease-silk), color var(--t-state) var(--ease-silk) }
+.hb i, .upnext .arrow { transition: transform var(--t-state) var(--ease-silk), background-color var(--t-state), border-color var(--t-state), color var(--t-state) }
+@media (hover: hover) { .hb:hover i, .upnext:hover .arrow { transform: translateX(4px) } }
+.hb:active i { transform: translateX(4px) }
+.wcard, .lrow, .rcard, .pk-row, .now, .upnext { transition: transform 120ms ease-out, background-color var(--t-micro) }
+.wcard:active, .lrow:active, .pk-row:active, .now:active { transform: scale(.99) }
+.me-av { transition: transform 160ms ease-out } .me-av:active { transform: scale(.96) }
+.chips button, .chip, .swatches button, .pf-icons button, .aromas button, .tags button { transition: background-color var(--t-state) var(--ease-silk), color var(--t-state) var(--ease-silk), border-color var(--t-state), transform var(--t-state) var(--ease-silk) }
+.chips button.on, .swatches button.on, .aromas button.on { animation: mc-pick var(--t-state) var(--ease-silk) }
+@keyframes mc-pick { 50% { transform: scale(1.03) } }
+.link { transition: opacity var(--t-micro) } .link:active { opacity: .6 }
+
+/* fields: underline grows from the centre in sage */
+input:not([type=range]):not([type=file]):not([type=checkbox]), select { background-image: linear-gradient(var(--sage), var(--sage)); background-repeat: no-repeat; background-position: 50% 100%; background-size: 0 1.5px; transition: background-size var(--t-state) var(--ease-silk), border-color var(--t-state) }
+select { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23161615'/%3E%3C/svg%3E"), linear-gradient(var(--sage), var(--sage)); background-position: right 2px center, 50% 100%; background-size: auto, 0 1.5px }
+input:not([type=range]):focus, select:focus { border-color: var(--line2); background-size: 100% 1.5px }
+select:focus { background-size: auto, 100% 1.5px }
+textarea { transition: border-color var(--t-state) } textarea:focus { border-color: var(--sage) }
+label.filled input, label.filled select { animation: mc-filled 900ms ease-out var(--fd, 0ms) both }
+@keyframes mc-filled { from { background-color: #dfe3cf } to { background-color: transparent } }
+.find-msg { animation: mc-drop 300ms var(--ease-silk) both }
+@keyframes mc-drop { from { opacity: 0; transform: translateY(-6px) } }
+.finder.working::before { content: ''; display: block; height: 1.5px; margin: -1px 0 8px; background: linear-gradient(90deg, transparent, var(--sage), transparent); background-size: 40% 100%; background-repeat: no-repeat; animation: mc-progress 1400ms ease-in-out infinite }
+@keyframes mc-progress { from { background-position: -40% 0 } to { background-position: 140% 0 } }
+
+/* images never pop in */
+img.soft { opacity: 0; transform: translateY(12px); transition: opacity 600ms var(--ease-silk), transform 600ms var(--ease-silk) }
+img.soft.loaded { opacity: 1; transform: none }
+.hero-photo.soft { transform: none }
+
+/* bottle page */
+.detail-sheet.open .d-head > * { animation: mc-up 480ms var(--ease-silk) both }
+.detail-sheet.open .d-head > :nth-child(2) { animation-delay: 60ms } .detail-sheet.open .d-head > :nth-child(3) { animation-delay: 120ms }
+.detail-sheet.open .d-head > :nth-child(4) { animation-delay: 180ms } .detail-sheet.open .d-head > :nth-child(5) { animation-delay: 240ms }
+.detail-sheet.open .d-actions { animation: mc-up 420ms var(--ease-silk) 220ms both }
+@keyframes mc-up { from { opacity: 0; transform: translateY(10px) } to { opacity: 1; transform: none } }
+.fresh { animation: mc-up 600ms var(--ease-silk) both }
+.regmap.ready .rm-halo { transform-box: fill-box; transform-origin: center; animation: mc-ring 900ms var(--ease-silk) 200ms both }
+@keyframes mc-ring { from { transform: scale(.6); opacity: 0 } to { transform: none; opacity: .5 } }
+#scoreW, #scoreN { transition: opacity 200ms }
+.bump { animation: mc-bump 360ms var(--ease-glide) }
+@keyframes mc-bump { 0% { transform: translateY(0); opacity: 1 } 45% { transform: translateY(-8px); opacity: 0 } 55% { transform: translateY(8px); opacity: 0 } 100% { transform: none; opacity: 1 } }
+
+/* menu words arrive one by one */
+.menu-sheet.open .menu-links > * { animation: mc-up 480ms var(--ease-silk) both }
+.menu-sheet.open .menu-links > :nth-child(2) { animation-delay: 50ms } .menu-sheet.open .menu-links > :nth-child(3) { animation-delay: 100ms }
+.menu-sheet.open .menu-links > :nth-child(4) { animation-delay: 150ms } .menu-sheet.open .menu-links > :nth-child(5) { animation-delay: 200ms }
+.menu-sheet.open .menu-foot { animation: mc-fade 480ms 260ms both }
+
+/* tasting steps move in the direction you go */
+.taste-step-in { animation: mc-step-in 420ms var(--ease-silk) both }
+.taste-step-back { animation: mc-step-back 420ms var(--ease-silk) both }
+@keyframes mc-step-in { from { opacity: 0; transform: translateX(24px) } }
+@keyframes mc-step-back { from { opacity: 0; transform: translateX(-24px) } }
+.hue { transition: background 600ms ease-in-out }
+
+/* style text swaps gently */
+.style-card h3, .style-card p { animation: mc-up 520ms var(--ease-silk) both }
+.vnote > * { animation: mc-fade 300ms var(--ease-silk) both }
+.mp-row.done { transition: background-color 500ms var(--ease-silk) }
+
+/* welcome: greeting, name, promise, then the door */
+.welcome.cover .cover-pic, .welcome.cover > .scene { animation: mc-cover 1600ms var(--ease-silk) both }
+.cover-in { animation: none }
+.cover-hi { animation: mc-up 700ms var(--ease-silk) 300ms both }
+.welcome.cover .lockup.one b { display: block; animation: mc-settle 1100ms var(--ease-silk) 420ms both }
+@keyframes mc-settle { from { opacity: 0; letter-spacing: .12em } to { opacity: 1 } }
+.cover-blurb { animation: mc-up 700ms var(--ease-silk) 650ms both }
+.welcome.cover .enter { animation: mc-fade 600ms var(--ease-silk) 850ms both }
+.welcome.cover.leaving .cover-in { opacity: 0; transform: translateY(-12px); transition: opacity 380ms var(--ease-exit), transform 380ms var(--ease-exit) }
+.welcome.cover.leaving .cover-pic { opacity: 0; transition: opacity 380ms var(--ease-exit) }
+
+@property --h { syntax: '<color>'; inherits: true; initial-value: #8e1f3a }
+.hue { transition: --h 600ms ease-in-out }
+.rg { transition: opacity var(--t-state) var(--ease-silk) }
+svg:has(.rg.on) .rg:not(.on) { opacity: .4 }
+
+/* Reduce Motion: soft fades only */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 1ms !important; animation-delay: 0ms !important; animation-iteration-count: 1 !important; transition-duration: 200ms !important; transition-delay: 0ms !important }
+  .rv, img.soft { transform: none !important }
+  .grow { transform: none !important }
+  .eq i, .writing { animation: none !important }
 }
