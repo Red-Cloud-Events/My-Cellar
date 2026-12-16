@@ -149,3 +149,30 @@ export async function aiStyle(wines, profile = '') {
   })
   return { title: clean(d.title), text: clean(d.text) }
 }
+
+// ---------- Vintage chart ----------
+const VINT = {
+  type: 'object', additionalProperties: false, required: ['regions'],
+  properties: { regions: { type: 'array', items: {
+    type: 'object', additionalProperties: false, required: ['region', 'years'],
+    properties: {
+      region: { type: 'string', description: 'the region name exactly as given' },
+      years: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['year', 'score', 'note'], properties: {
+        year: { type: 'integer' },
+        score: { type: 'integer', description: '1 difficult, 2 fair, 3 good, 4 very good, 5 exceptional; 0 if there is no reliable report' },
+        note: { type: 'string', description: 'one short sentence on the growing season and the wines' },
+      } } },
+    },
+  } } },
+}
+export async function aiVintages(regions, years) {
+  const d = await ask({
+    system: 'You are a wine critic writing a vintage chart for a personal cellar app. Base it on published vintage reports (search the web for recent years). Be honest: use 0 when you have no reliable report. Your final answer is only the JSON.',
+    content: [{ type: 'text', text: `Regions: ${regions.join('; ')}\nYears: ${years.join(', ')}` }],
+    schema: VINT, effort: 'low', tools: [{ type: 'web_search_20260318', name: 'web_search', max_uses: 4 }],
+  })
+  return (d.regions || []).filter(r => regions.includes(r.region)).map(r => ({
+    region: r.region,
+    years: (r.years || []).filter(y => years.includes(y.year)).map(y => ({ year: y.year, score: Math.max(0, Math.min(5, Math.round(y.score) || 0)), note: clean(y.note) })),
+  }))
+}

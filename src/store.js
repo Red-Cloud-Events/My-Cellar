@@ -46,7 +46,7 @@ export function merge(a, b) {
   ;(b.wines || []).forEach(w => m.set(w.id, w))
   ;(a.wines || []).forEach(w => { const r = m.get(w.id); if (!r || (+w.u || 0) >= (+r.u || 0)) m.set(w.id, w) })
   const newer = (+a.u || 0) >= (+b.u || 0) ? a : b
-  return { ...b, ...a, profile: newer.profile, me: newer.me || a.me || b.me, currency: newer.currency, u: Math.max(+a.u || 0, +b.u || 0), wines: [...m.values()].filter(w => !del.has(w.id)), deleted: [...del] }
+  return { ...b, ...a, profile: newer.profile, me: newer.me || a.me || b.me, vint: newer.vint || a.vint || b.vint, currency: newer.currency, u: Math.max(+a.u || 0, +b.u || 0), wines: [...m.values()].filter(w => !del.has(w.id)), deleted: [...del] }
 }
 
 async function api(method, body, etag) {

@@ -3,9 +3,9 @@ import {
   requestPasswordRecovery, updateUser, MissingIdentityError,
 } from '@netlify/identity'
 import { S, DEMO, onChange, loadLocal, clearLocal, pull, commit, setOwner, uploadLabel, deleteLabel, shrinkImage } from './store.js'
-import { nextView, nextBody, nextOrder, cellarView, tastedView, detailView, homeView, avatar, AVATARS, homeMap, regionPoints, regionPanel, regionChips, FKEYS, fval, scene, photoLinks } from './views.js'
+import { nextView, nextBody, nextOrder, cellarView, tastedView, detailView, homeView, avatar, AVATARS, topRegions, VINT_YEARS, homeMap, regionPoints, regionPanel, regionChips, FKEYS, fval, scene, photoLinks } from './views.js'
 import { importHandover } from './importer.js'
-import { aiFill, aiKey, AI_KEY, aiDeepen, aiStyle } from './lookup.js'
+import { aiFill, aiKey, AI_KEY, aiDeepen, aiStyle, aiVintages } from './lookup.js'
 import { mountRegionMap } from './regionmap.js'
 import { TYPES, BODIES, esc, uid, today, scoreWord, fmtScore, aromasFor, huesFor, bodyOf, inStock } from './wine.js'
 import { I } from './icons.js'
@@ -60,11 +60,14 @@ function welcomePic() { try { return localStorage.getItem(HERO_KEY) || window.MC
 // Opening screen when sign-in is off: the welcome picture and one button.
 function welcomeView() {
   const hero = welcomePic()
-  app.innerHTML = `<main class="auth welcome">
-    ${hero ? `<div class="auth-band photo"><img class="hero-pic" src="${esc(hero)}" alt="">` : `<div class="auth-band band">${scene()}`}
+  const name = (S.doc.me?.name || '').trim()
+  app.innerHTML = `<main class="auth welcome cover">
+    ${hero ? `<img class="cover-pic" src="${esc(hero)}" alt="">` : scene()}
+    <div class="cover-in">
+      <span class="cover-hi">${name ? `Welcome back, ${esc(name)}` : 'Welcome back'}</span>
       <div class="lockup"><span>My</span><b>Cellar</b></div>
-    </div>
-    <button class="btn enter" data-act="enter">Enter the cellar</button></main>`
+      <button class="btn enter" data-act="enter">Enter the cellar</button>
+    </div></main>`
 }
 
 // ---------- auth screens ----------
@@ -135,6 +138,19 @@ function render() {
     <button class="fab" data-act="add" aria-label="Add a bottle">${I.plus}</button></nav>`
   if (keepQ) { const q = $('#fQ'); q.focus(); q.setSelectionRange(q.value.length, q.value.length); window.scrollTo(0, scrollY) }
   if (ui.tab === 'home') autoStyle()
+  if (ui.tab === 'tasted') autoVintages()
+}
+
+// Vintage chart: gathered once for your top regions, and again when those regions change.
+let vintBusy = false
+function autoVintages() {
+  const regs = topRegions(S.doc), sig = regs.join('|') + '|' + VINT_YEARS[0]
+  if (!aiKey() || vintBusy || !regs.length || S.doc.vint?.sig === sig || S.doc.vint?.tried === sig) return
+  vintBusy = true; ui.vintBusy = true; if (!stack.length) { const y = window.scrollY; render(); window.scrollTo(0, y) }
+  aiVintages(regs, VINT_YEARS)
+    .then(data => { S.doc.vint = { sig, data, at: Date.now() }; S.doc.u = Date.now(); commit() })
+    .catch(e => { console.warn('vintages', e.message); S.doc.vint = { ...(S.doc.vint || {}), tried: sig } })
+    .finally(() => { vintBusy = false; ui.vintBusy = false; if (ui.tab === 'tasted' && !stack.length) { const y = window.scrollY; render(); window.scrollTo(0, y) } })
 }
 
 // "Your wine style" on Home: rewritten by the AI whenever more bottles have been consumed or your palate notes change.
@@ -143,7 +159,7 @@ function autoStyle() {
   const W = S.doc.wines.filter(w => w.consumed > 0), me = S.doc.me || {}
   const n = W.reduce((a, w) => a + (w.consumed || 0), 0), sig = n + '|' + (S.doc.profile || '')
   if (!aiKey() || styleBusy || !W.length || me.styleSig === sig) return
-  styleBusy = true; ui.styling = true
+  styleBusy = true; ui.styling = true; if (!stack.length) { const y = window.scrollY; render(); window.scrollTo(0, y) }
   aiStyle(W, S.doc.profile || '')
     .then(st => { S.doc.me = { ...(S.doc.me || {}), style: st, styleSig: sig }; S.doc.u = Date.now(); commit() })
     .catch(e => { console.warn('style', e.message); S.doc.me = { ...(S.doc.me || {}), styleSig: sig } })
@@ -560,7 +576,7 @@ function settingsSheet() {
     <div class="card full acct"><div><b>${esc(user?.email || '')}</b><small class="sync ${S.status}" id="sync2">${statusText()}</small></div></div>
     <label class="full">Your palate<textarea id="profile" rows="4" placeholder="What you like, so tips can be written for you">${esc(S.doc.profile || '')}</textarea></label>
     <div class="card full hero-set"><b>Welcome picture</b><small>Shown on the sign-in screen. Kept on this phone only.</small>
-      <div class="form-acts"><label class="btn ghost small">Choose picture<input type="file" accept="image/*" id="heroPick" hidden></label>${welcomePic() ? '<button class="btn ghost small" data-act="heroclear">Use the vineyard</button>' : ''}</div></div>
+      <div class="form-acts"><label class="btn ghost small">Choose picture<input type="file" accept="image/*" id="heroPick" hidden></label>${welcomePic() ? '<button class="btn ghost small" data-act="heroclear">Use the default</button>' : ''}</div></div>
     <div class="card full hero-set"><b>AI helper</b><small>Reads wine labels, fills in details, and writes each bottle's winemaker, pairing and region notes automatically (looking up the winery online). Uses your own Claude API key (from console.anthropic.com), saved on this phone only. Each bottle costs a few cents.</small>
       <div class="find-row" style="margin-top:10px"><input id="aiKey" type="password" autocomplete="off" placeholder="sk-ant-…" value="${aiKey() ? '••••••••' : ''}"><button class="btn ghost small" id="aiSave">${aiKey() ? 'Remove' : 'Save'}</button></div></div>
     <button class="btn ghost full left" data-act="missingpics">${I.camera} Bottles without a photo (${S.doc.wines.filter(w => !w.label && !w.img).length})</button>
@@ -653,6 +669,7 @@ document.addEventListener('click', e => {
   const ab = t.closest('[data-addbottle]'); if (ab) {
     const w = W(ab.dataset.addbottle); w.qty = (w.qty || 0) + 1; w.u = Date.now(); commit(); refreshDetail(); render(); return toast(`${w.qty} in your cellar ✓`)
   }
+  const vc = t.closest('[data-vc]'); if (vc) { ui.vsel = ui.vsel === vc.dataset.vc ? '' : vc.dataset.vc; const y = window.scrollY; render(); window.scrollTo(0, y); return }
   const open = t.closest('[data-open]'); if (open && !t.closest('.photo-btn')) return openDetail(open.dataset.open)
   const st = t.closest('#stSeg button'); if (st) { ui.status = st.dataset.k; ui.type = ''; return render() }
   const ts = t.closest('#tasteSeg button'); if (ts) { ui.taste = ts.dataset.k; return render() }
@@ -661,6 +678,7 @@ document.addEventListener('click', e => {
   if (act) e.preventDefault()
   if (act === 'add') return wineForm()
   if (act === 'profile') return profileSheet()
+  if (act === 'peakall') { ui.peakAll = !ui.peakAll; const y = window.scrollY; render(); window.scrollTo(0, y); return }
   if (act === 'missingpics') { closeSheet(); return setTimeout(missingPicsSheet, 280) }
   if (act === 'filters') return filtersSheet()
   if (act === 'settings') return settingsSheet()
@@ -707,7 +725,7 @@ async function start() {
 
 ;(async function boot() {
   if (DEMO) {
-    if (window.MC_NOLOGIN) { user = { id: 'demo', email: 'Sign-in is off' }; return welcomeView() }
+    if (window.MC_NOLOGIN) { user = { id: 'demo', email: 'Sign-in is off' }; loadLocal('demo'); return welcomeView() }
     let em = null; try { em = localStorage.getItem('mc-demo-user') } catch { }
     if (em) { user = { id: 'demo', email: em }; start() } else authView()
     return

@@ -285,12 +285,73 @@ export function cellarView(doc, ui) {
     <div class="legend">${byT.map(x => `<span><i style="background:${TCOL[x.t]}"></i>${x.n} ${typeWord(x.t)}</span>`).join('')}</div>` : ''}
   </section>
   <section class="pad">
+    ${ui.status === 'in' && !nf ? peakPlanner(st, ui) : ''}
     <div class="seg" id="stSeg">${[['in', 'In stock'], ['out', 'Tasted'], ['all', 'All']].map(([k, l]) => `<button data-k="${k}" class="${ui.status === k ? 'on' : ''}">${l}</button>`).join('')}</div>
     <label class="search">${I.search}<input type="search" id="fQ" placeholder="Search collection, vintage, region…" value="${esc(ui.q)}" autocomplete="off"></label>
     ${types.length > 1 ? `<div class="chips" id="typeChips"><button data-t="" class="${!ui.type ? 'on' : ''}">All wines</button>${types.map(t => `<button data-t="${t}" class="${ui.type === t ? 'on' : ''}">${t}</button>`).join('')}</div>` : ''}
     <div class="count">${plural(L.length, 'wine')}${nf ? ` · <a href="#" data-act="clear">clear filters</a>` : ''}</div>
     <div class="list">${body}</div>
   </section>`
+}
+
+
+// ---------- Peak planner (Cellar) ----------
+// Each bottle in stock on a timeline: its drinking window, the stretch where it is at its best, and a line for now.
+function peakOf(r) { const span = Math.max(1, r.to - r.from + 1); return [r.from + Math.floor(span * .3), r.from + Math.max(0, Math.ceil(span * .75) - 1)] }
+export function peakPlanner(st, ui) {
+  if (!st.length) return ''
+  const now = new Date(), Y = now.getFullYear(), N = 10, yrs = Array.from({ length: N }, (_, i) => Y + i)
+  const rows = st.map(w => { const r = readiness(w); return { w, r, pk: peakOf(r) } }).sort((a, b) => a.r.to - b.r.to || a.r.from - b.r.from)
+  const atPeak = yrs.map(y => sum(rows.filter(x => y >= x.pk[0] && y <= x.pk[1]), x => x.w.qty))
+  const mx = Math.max(1, ...atPeak)
+  const pos = y => Math.min(100, Math.max(0, (y - Y) / N * 100))
+  const nowX = ((now.getMonth() + now.getDate() / 31) / 12) / N * 100
+  const soon = rows.filter(x => x.r.to <= Y + 1)
+  const show = ui.peakAll ? rows : rows.slice(0, 6)
+  return `<div class="card peak">
+    <div class="card-h">Peak planner</div>
+    <p class="peak-lede">${soon.length ? `<b>${plural(sum(soon, x => x.w.qty), 'bottle')}</b> should be opened by ${Y + 1}.` : 'Nothing needs opening soon. Everything is resting well.'}</p>
+    <div class="peak-years">${yrs.map((y, i) => `<div class="${i === 0 ? 'cur' : ''}"><span class="pk-col"><i style="height:${atPeak[i] ? Math.max(14, atPeak[i] / mx * 100) : 0}%"></i></span><em>${atPeak[i] || ''}</em><span class="pk-y">${i === 0 ? 'Now' : "'" + String(y).slice(2)}</span></div>`).join('')}</div>
+    <div class="peak-cap">Bottles at their peak each year</div>
+    <div class="peak-rows">${show.map(({ w, r, pk }) => {
+      const a = Math.max(r.from, Y), b = Math.min(r.to + 1, Y + N), pa = Math.max(pk[0], Y), pb = Math.min(pk[1] + 1, Y + N)
+      const past = r.to < Y
+      return `<button class="pk-row" data-open="${esc(w.id)}">
+        <span class="pk-name"><b>${esc(w.name)}${w.vintage ? ' ' + w.vintage : ''}</b><small>${esc(w.producer || '')}${w.qty > 1 ? ' · ' + w.qty + ' bottles' : ''}</small></span>
+        <span class="pk-track">${past ? '<i class="pk-past">Past its best</i>' : `${b > a ? `<i class="pk-win" style="left:${pos(a)}%;width:${pos(b) - pos(a)}%"></i>` : ''}${pb > pa ? `<i class="pk-top" style="left:${pos(pa)}%;width:${pos(pb) - pos(pa)}%"></i>` : ''}`}<i class="pk-now" style="left:${nowX}%"></i></span>
+        <span class="pk-when">${past ? 'Open now' : r.state === 'young' ? 'From ' + r.from : 'Until ' + r.to}</span></button>`
+    }).join('')}</div>
+    ${rows.length > 6 ? `<button class="link pk-more" data-act="peakall">${ui.peakAll ? 'Show fewer' : `Show all ${rows.length}`}</button>` : ''}
+    <div class="peak-key"><span><i class="k-win"></i>Ready</span><span><i class="k-top"></i>At its peak</span><span><i class="k-now"></i>Today</span></div>
+  </div>`
+}
+
+// ---------- Vintage chart (Tasted) ----------
+export const VINT_YEARS = Array.from({ length: 11 }, (_, i) => new Date().getFullYear() - 12 + i)
+export const VWORDS = ['', 'Difficult', 'Fair', 'Good', 'Very good', 'Exceptional']
+export function topRegions(doc) {
+  const m = {}
+  doc.wines.forEach(w => { if (w.region) m[w.region] = (m[w.region] || 0) + (w.consumed || 0) + (w.qty || 0) })
+  return Object.entries(m).sort((a, b) => b[1] - a[1]).slice(0, 6).map(x => x[0])
+}
+export function vintageChart(doc, ui) {
+  const V = doc.vint
+  const regs = topRegions(doc)
+  if (!regs.length) return ''
+  if (!V?.data?.length) return ui.vintBusy ? `<div class="card vint"><div class="card-h">Vintage chart</div><p class="writing left">Gathering vintage reports for your regions…</p></div>` : ''
+  const mine = new Set(doc.wines.filter(w => w.vintage && w.region).map(w => w.region + '|' + w.vintage))
+  const sel = ui.vsel && ui.vsel.split('|')
+  const cell = V.data.find(r => sel && r.region === sel[0])?.years.find(y => String(y.year) === sel?.[1])
+  return `<div class="card vint"><div class="card-h">Vintage chart</div>
+    <p class="peak-lede">How each year turned out in the regions you drink most. Tap a square.</p>
+    <div class="vgrid"><div class="vyears">${VINT_YEARS.map(y => `<span>'${String(y).slice(2)}</span>`).join('')}</div>
+      ${V.data.map(r => `<div class="vreg">${esc(r.region)}</div><div class="vrow">${VINT_YEARS.map(y => {
+        const c = r.years.find(x => x.year === y), sc = c?.score || 0, k = r.region + '|' + y
+        return `<button class="vc s${sc}${mine.has(k) ? ' own' : ''}${ui.vsel === k ? ' on' : ''}" data-vc="${esc(k)}" aria-label="${esc(r.region)} ${y}: ${VWORDS[sc] || 'no report'}"></button>`
+      }).join('')}</div>`).join('')}</div>
+    <div class="vnote">${cell ? `<b>${esc(sel[0])} ${sel[1]}</b><span class="vword">${VWORDS[cell.score] || 'No report'}</span><p>${esc(cell.note || '')}</p>` : '<span class="muted">The ringed squares are vintages you own or have drunk.</span>'}</div>
+    <div class="vkey">${[1, 2, 3, 4, 5].map(n => `<span><i class="vc s${n}"></i>${VWORDS[n]}</span>`).join('')}<span><i class="vc s3 own"></i>Yours</span></div>
+  </div>`
 }
 
 // ---------- Tasted ----------
@@ -360,6 +421,7 @@ export function tastedView(doc, ui) {
       <div class="split-l"><span><b>${op}%</b> Old World</span><span><b>${100 - op}%</b> New World</span></div>
       <div style="height:12px"></div>${bars(group(W, 'grape', sumB).sort((a, b) => b.v - a.v).slice(0, 6), r => r.v + ' btl')}
     </div>
+    ${vintageChart(doc, ui)}
     <div class="seg" id="tasteSeg">${['country', 'region', 'grape', 'type'].map(k => `<button data-k="${k}" class="${gk === k ? 'on' : ''}">${k[0].toUpperCase() + k.slice(1)}</button>`).join('')}</div>
     <div class="card"><div class="card-h">Your best-rated ${gk === 'country' ? 'countries' : gk + 's'}</div>${bars(loved, r => r.v.toFixed(1), gk === 'type' ? k => TCOL[k] : null)}</div>
     <div class="card"><div class="card-h">What you drink most</div>${bars(drank, r => r.v + ' btl', gk === 'type' ? k => TCOL[k] : null)}</div>

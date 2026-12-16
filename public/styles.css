@@ -569,3 +569,61 @@ label.filled input, label.filled select { background: #eef0e4 }
 .profile-form > * { grid-column: 1 / -1 }
 .profile-form .form-acts { display: flex; gap: 8px; flex-wrap: wrap }
 .profile-form #pfSave { width: 100%; margin-top: 6px }
+
+/* ---------- Peak planner ---------- */
+.peak-lede { font: 400 15px/1.5 var(--text); margin: -2px 0 18px }
+.peak-years { display: grid; grid-template-columns: repeat(10, 1fr); gap: 6px }
+.peak-years > div { display: flex; flex-direction: column; text-align: center }
+.pk-col { display: flex; align-items: flex-end; justify-content: center; height: 64px; border-bottom: 1px solid var(--line2) }
+.pk-col i { width: 100%; max-width: 22px; background: rgba(67, 74, 56, .28); border-radius: 3px 3px 0 0; transition: height .6s cubic-bezier(.22, 1, .36, 1) }
+.peak-years .cur .pk-col i { background: var(--sage) }
+.peak-years em { order: -1; font: normal 400 11px var(--mono); color: var(--mute); height: 14px }
+.pk-y { font: 400 10.5px var(--mono); color: var(--mute); padding-top: 6px }
+.peak-years .cur .pk-y { color: var(--sage); font-weight: 600 }
+.peak-cap { font: 500 10.5px var(--sans); letter-spacing: .06em; text-transform: uppercase; color: var(--dim); margin: 8px 0 18px; text-align: center }
+.pk-row { display: grid; grid-template-columns: 1fr; gap: 7px; width: 100%; padding: 13px 0; border: 0; border-top: 1px solid var(--line); background: none; text-align: left; cursor: pointer; color: inherit; position: relative }
+.pk-name b { display: block; font: 400 19px/1.15 var(--serif) }
+.pk-name small { font: 400 12.5px var(--text); color: var(--mute) }
+.pk-track { position: relative; height: 8px; border-radius: 4px; background: var(--paper) }
+.pk-track i { position: absolute; top: 0; bottom: 0; border-radius: 4px }
+.pk-win { background: rgba(67, 74, 56, .25) }
+.pk-top { background: var(--sage) }
+.pk-now { width: 1.5px; top: -4px !important; bottom: -4px !important; background: var(--accent); border-radius: 1px }
+.pk-past { left: 0; right: 0; font: italic 400 11px/8px var(--text); color: var(--accent); background: none; padding-left: 8px; top: -1px !important }
+.pk-when { position: absolute; right: 0; top: 15px; font: 400 10.5px var(--mono); letter-spacing: .04em; text-transform: uppercase; color: var(--mute) }
+.pk-name { padding-right: 92px }
+.pk-more { margin: 10px 0 0 }
+.peak-key, .vkey { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); font: 400 11px var(--sans); color: var(--mute) }
+.peak-key span, .vkey span { display: inline-flex; align-items: center; gap: 6px }
+.peak-key i { display: inline-block; width: 16px; height: 6px; border-radius: 3px }
+.k-win { background: rgba(67, 74, 56, .25) } .k-top { background: var(--sage) } .k-now { width: 2px !important; height: 12px !important; background: var(--accent) }
+
+/* ---------- Vintage chart ---------- */
+.vgrid { display: grid; gap: 0 }
+.vyears, .vrow { display: grid; grid-template-columns: repeat(11, 1fr); gap: 5px }
+.vyears span { font: 400 10px var(--mono); color: var(--mute); text-align: center; padding-bottom: 4px }
+.vreg { font: italic 400 14.5px var(--text); margin: 10px 0 5px }
+.vc { display: block; width: 100%; aspect-ratio: 1; border-radius: 5px; border: 0; padding: 0; cursor: pointer; background: var(--paper); transition: transform .35s cubic-bezier(.22, 1, .36, 1), box-shadow .35s }
+.vc.s1 { background: rgba(67, 74, 56, .12) } .vc.s2 { background: rgba(67, 74, 56, .3) } .vc.s3 { background: rgba(67, 74, 56, .5) } .vc.s4 { background: rgba(67, 74, 56, .75) } .vc.s5 { background: var(--sage) }
+.vc.own { box-shadow: 0 0 0 1.5px var(--cream), 0 0 0 2.5px var(--accent) }
+.vc.on { transform: scale(1.15) }
+.vkey .vc { width: 12px; height: 12px; border-radius: 3px; cursor: default }
+.vnote { min-height: 64px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line) }
+.vnote b { font: 400 20px var(--serif) }
+.vword { margin-left: 10px; font: 500 10.5px var(--sans); letter-spacing: .06em; text-transform: uppercase; color: var(--sage) }
+.vnote p { margin: 6px 0 0; font: 400 14.5px/1.5 var(--text) }
+.vnote .muted { font: italic 400 13.5px var(--text); color: var(--mute) }
+.writing.left { text-align: left; margin: 0 }
+
+/* ---------- Welcome: full-screen cellar photo under a dark veil ---------- */
+.welcome.cover { position: relative; min-height: 100vh; min-height: 100dvh; padding: 0; background: #1a1612; overflow: hidden; display: block }
+.welcome.cover .cover-pic, .welcome.cover > .scene { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 55% 50%; animation: mc-cover 2.4s cubic-bezier(.22, 1, .36, 1) both }
+.welcome.cover::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(14, 12, 10, .55) 0%, rgba(14, 12, 10, .38) 40%, rgba(14, 12, 10, .78) 100%) }
+.cover-in { position: relative; z-index: 1; min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; padding: calc(40px + var(--safe-t)) 24px calc(40px + var(--safe-b)); color: var(--cream); text-align: center; animation: mc-rise 1.4s .25s cubic-bezier(.22, 1, .36, 1) both }
+.cover-hi { font: 400 11.5px var(--mono); letter-spacing: .18em; text-transform: uppercase; opacity: .85 }
+.welcome.cover .lockup span { font-size: 60px } .welcome.cover .lockup b { font-size: 76px }
+.welcome.cover .enter { margin-top: 22px; min-width: 240px; background: var(--cream); color: var(--ink); border-color: var(--cream); transition: background-color .4s, color .4s }
+@media (hover: hover) { .welcome.cover .enter:hover { background: transparent; color: var(--cream) } }
+@keyframes mc-cover { from { transform: scale(1.06); opacity: 0 } to { transform: none; opacity: 1 } }
+@keyframes mc-rise { from { transform: translateY(14px); opacity: 0 } to { transform: none; opacity: 1 } }
+@media (prefers-reduced-motion: reduce) { .welcome.cover .cover-pic, .cover-in { animation: none } }
