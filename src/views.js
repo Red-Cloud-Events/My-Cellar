@@ -12,6 +12,20 @@ export const thumb = (w, cls = '') => w.label
   ? `<img class="label-photo ${cls}" src="${labelSrc(w.id)}" alt="${esc(w.name)} label" loading="lazy" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'svg-fallback'}))">`
   : bottleSvg(w, cls)
 
+// Drawn vineyard used behind sage hero panels (colours come from CSS).
+let sceneN = 0
+export function scene() {
+  const id = 'sky' + (++sceneN)
+  return `<svg class="scene" viewBox="0 0 330 400" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+  <defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="sk1"/><stop offset="1" class="sk2"/></linearGradient></defs>
+  <rect width="330" height="400" fill="url(#${id})"/>
+  <path class="h1" d="M0 170 Q80 120 160 150 T330 130 V400 H0Z"/><path class="h2" d="M0 200 Q100 165 200 190 T330 180 V400 H0Z"/>
+  ${[30, 52, 268, 290, 305].map((x, i) => `<ellipse class="tree" cx="${x}" cy="${178 - (i % 2) * 8}" rx="${5 + (i % 2) * 2}" ry="${30 + (i % 3) * 6}"/>`).join('')}
+  <g class="rows">${Array.from({ length: 13 }, (_, i) => `<line x1="${165 + (i - 6) * 6}" y1="205" x2="${165 + (i - 6) * 70}" y2="400"/>`).join('')}</g>
+  <path class="path" d="M150 205 L180 205 L215 400 L115 400Z"/></svg>`
+}
+export const menuBtn = '<button class="menu-btn" data-act="menu" aria-label="Menu"><i></i></button>'
+
 const plural = (n, a, b = a + 's') => `${n} ${n === 1 ? a : b}`
 const typeWord = t => t === 'Rosé' ? 'rosé' : t.toLowerCase()
 
@@ -30,7 +44,7 @@ function windowCard(w, r) {
   const ticks = []
   for (let y = Math.ceil(y0 / step) * step; y <= y1; y += step) ticks.push(y)
   return `<div class="card">
-    <div class="card-h"><span class="ic crimson">${I.clock}</span>Drinking window${r.estimated ? '<span class="est">estimate</span>' : ''}</div>
+    <div class="card-h">Drinking window${r.estimated ? '<span class="est">estimate</span>' : ''}</div>
     <div class="wbar">
       <div class="track"></div>
       <div class="range" style="left:${pos(r.from)}%;width:${pos(r.to + 1) - pos(r.from)}%"></div>
@@ -50,20 +64,18 @@ export function readyLine(r) {
 export function nextView(doc, idx) {
   const list = nextOrder(doc.wines)
   if (!doc.wines.length) return onboarding()
-  if (!list.length) return `<section class="hero glow-crimson"><h1 class="title-center">Drink next</h1>
+  if (!list.length) return `<section class="hero"><div class="hero-bar">${menuBtn}<h1 class="title-center">Drink next</h1><span></span></div>
     <div class="empty-hero">${I.glass}<h2 class="serif">Nothing in stock</h2><p>Add the bottles you buy and they'll queue up here, most urgent first.</p>
     <button class="btn" data-act="add">${I.plus} Add a bottle</button></div></section>`
   const i = Math.min(idx, list.length - 1)
-  return `<section class="hero glow-crimson">
-    <div class="hero-bar"><span></span><h1 class="title-center">Drink next</h1><button class="icon-btn" data-act="settings" aria-label="Account and settings">${I.user}</button></div>
-    <div class="carousel" id="car">${list.map(({ w }, n) => `
+  return `<section class="hero next-hero">
+    <div class="hero-bar on-band">${menuBtn}<h1 class="title-center">Drink next</h1><span class="hb-count">${i + 1} / ${list.length}</span></div>
+    <div class="carousel" id="car">${list.map(({ w }) => `
       <div class="slide" data-open="${esc(w.id)}">
-        <div class="slide-bottle">${thumb(w, 'big')}</div>
-        <div class="slide-info"><div class="eyebrow">${n + 1} of ${list.length}</div>
+        <div class="slide-band band">${scene()}<div class="slide-bottle">${thumb(w, 'big')}</div></div>
+        <div class="slide-info"><div class="eyebrow">${esc([w.region, w.vintage].filter(Boolean).join(' · '))}</div>
           <h2 class="serif">${esc(w.name)}</h2>
-          <div class="sl-sub">${esc([w.region, w.vintage].filter(Boolean).join(' '))}</div>
-          <div class="sl-meta">${esc(w.producer || '')}</div>
-          ${w.qty > 1 ? `<div class="sl-meta">${I.box}<span>${w.qty} bottles</span></div>` : ''}
+          <div class="sl-meta">${esc(w.producer || '')}${w.qty > 1 ? ` · ${w.qty} bottles` : ''}</div>
         </div></div>`).join('')}
     </div>
     ${list.length > 1 ? `<div class="pager">${list.map((_, n) => `<i class="${n === i ? 'on' : ''}"></i>`).join('')}</div>` : ''}
@@ -79,18 +91,18 @@ export function nextBody({ w, r }) {
     ${windowCard(w, r)}
     ${k?.n ? `<div class="card cream"><div class="cream-h">Tasting notes</div><p class="quote">“${esc(k.n)}”</p>
       <div class="tags">${[w.type, bodyOf(w) + ' body', w.grape].filter(Boolean).map(t => `<span class="tag">${esc(t)}</span>`).join('')}</div></div>` : ''}
-    ${k?.t ? `<div class="card"><div class="card-h"><span class="ic gold">${I.spark}</span>For your palate</div><p class="p">${esc(k.t)}</p></div>` : ''}
-    <div class="row-btns"><button class="btn wide" data-taste="${esc(w.id)}">${I.glass} Open &amp; taste</button><button class="btn ghost" data-open="${esc(w.id)}">Details</button></div>`
+    ${k?.t ? `<div class="card"><div class="card-h">For your palate</div><p class="p">${esc(k.t)}</p></div>` : ''}
+    <div class="row-btns"><button class="btn wide" data-taste="${esc(w.id)}">Open &amp; taste</button><button class="btn ghost" data-open="${esc(w.id)}">Details</button></div>`
 }
 
 function onboarding() {
-  return `<section class="hero glow-crimson onboard">
-    <div class="hero-bar"><span></span><span></span><button class="icon-btn" data-act="settings" aria-label="Account and settings">${I.user}</button></div>
-    <div class="brand-big">MY CELLAR</div>
+  return `<section class="hero onboard">
+    <div class="hero-bar">${menuBtn}<span></span><span></span></div>
+    <div class="lockup"><span>My</span><b>Cellar</b></div>
     <p class="lead">Welcome. Your cellar is empty.</p>
     <div class="ob-cards">
-      <button class="ob" data-act="import"><span class="ic gold">${I.upload}</span><b>Bring over my old cellar</b><small>Upload the handover zip from the old app: wines, scores and label photos.</small></button>
-      <button class="ob" data-act="add"><span class="ic crimson">${I.plus}</span><b>Start fresh</b><small>Add your first bottle by hand.</small></button>
+      <button class="ob" data-act="import"><b>Bring over my old cellar</b><small>Upload the handover zip from the old app: wines, scores and label photos.</small></button>
+      <button class="ob" data-act="add"><b>Start fresh</b><small>Add your first bottle by hand.</small></button>
     </div></section>`
 }
 
@@ -118,14 +130,14 @@ export function filtered(doc, ui) {
 export function wineCard(w) {
   const r = readiness(w)
   const right = w.rating > 0
-    ? `${dots(w.rating)}<i class="word">${scoreWord(w.rating)}</i>`
+    ? `<b class="score">${fmtScore(w.rating)}</b><i class="word">${scoreWord(w.rating)}</i>`
     : inStock(w)
       ? `<span class="pill">${w.qty} in stock</span><i class="word">${r.state === 'young' ? 'Ready ' + r.from : r.state === 'past' ? 'Drink now' : r.state === 'soon' ? 'Drink soon' : 'Ready'}</i>`
       : `<span class="pill dim">Not scored</span>`
   return `<article class="wcard" data-open="${esc(w.id)}" tabindex="0">
     <div class="thumb">${thumb(w)}</div>
     <div class="wbody">
-      <div class="eyebrow gold">${esc([w.region || w.country, w.vintage].filter(Boolean).join(' • '))}</div>
+      <div class="eyebrow">${esc([w.region || w.country, w.vintage].filter(Boolean).join(' · '))}</div>
       <h3 class="serif">${esc(w.name)}</h3>
       <div class="producer">${esc(w.producer || '')} ${flag(w.country)}</div>
       <div class="wfoot">${right}</div>
@@ -150,10 +162,11 @@ export function cellarView(doc, ui) {
     body = keys.map(k => `<h3 class="grp">${flag(k) ? flag(k) + ' ' : ''}${esc(k)}<span>${g[k].length}</span></h3>${g[k].map(wineCard).join('')}`).join('')
   } else body = L.map(wineCard).join('')
 
-  return `<section class="hero glow-amber">
-    <div class="hero-bar"><h1 class="serif h-big">Cellar</h1><button class="icon-btn" data-act="filters" aria-label="Filters and sorting">${I.sliders}${FKEYS.some(([k]) => ui[k]) || ui.group ? '<i class="badge-dot"></i>' : ''}</button></div>
+  return `<section class="hero">
+    <div class="hero-bar">${menuBtn}<button class="text-btn" data-act="filters" aria-label="Filters and sorting">Filter${FKEYS.some(([k]) => ui[k]) || ui.group ? '<i class="badge-dot"></i>' : ''}</button></div>
+    <h1 class="giant">Cellar</h1>
     <div class="hero-split"><div>
-      <div class="kicker amber">In stock</div>
+      <div class="kicker">In stock</div>
       <div class="bignum">${n}<span>${n === 1 ? 'bottle' : 'bottles'}</span></div></div>
       ${val ? `<div class="side-num"><div class="kicker dim">Value</div><div class="mid">${money(val, doc.currency)}</div></div>` : ''}
     </div>
@@ -183,7 +196,7 @@ function bars(rows, fmt, colFn) {
 
 export function tastedView(doc, ui) {
   const W = doc.wines.filter(w => w.consumed > 0)
-  if (!W.length) return `<section class="hero glow-plum"><div class="hero-bar"><h1 class="serif h-big">Tasted</h1><span></span></div>
+  if (!W.length) return `<section class="hero"><div class="hero-bar">${menuBtn}<span></span></div><h1 class="giant">Tasted</h1>
     <div class="empty-hero">${I.star}<h2 class="serif">No tastings yet</h2><p>Open a bottle from <b>Drink next</b> or your Cellar and it will appear here with your score.</p></div></section>`
   const nb = w => w.consumed || 0
   const bottles = sum(W, nb), R = W.filter(w => w.rating > 0), sumB = ws => sum(ws, nb)
@@ -223,9 +236,9 @@ export function tastedView(doc, ui) {
   log.forEach(w => { const k = w.lastDrunk ? w.lastDrunk.slice(0, 7) : 'undated'; (byMonth[k] = byMonth[k] || []).push(w) })
   const monthName = k => { if (k === 'undated') return 'Undated'; const [y, m] = k.split('-'); return `${['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][+m - 1]} ${y}` }
 
-  return `<section class="hero glow-plum">
-    <div class="hero-bar"><h1 class="serif h-big">Tasted</h1><span></span></div>
-    <div class="hero-split"><div><div class="kicker plum">Bottles drunk</div><div class="bignum">${bottles}<span>bottles</span></div></div>
+  return `<section class="hero band tasted-hero">
+    <div class="hero-bar">${menuBtn}<h1 class="title-center">Tasted</h1><span></span></div>
+    <div class="hero-split"><div><div class="kicker">Bottles drunk</div><div class="bignum">${bottles}<span>bottles</span></div></div>
       ${R.length ? `<div class="side-num"><div class="kicker dim">Avg score</div><div class="mid">${avg(R.map(w => w.rating)).toFixed(1)}</div></div>` : ''}</div>
     <p class="insight"><b>${op}%</b> Old World. Your go-to is <b>${esc(topR?.k || '–')}</b>${topG ? `, mostly <b>${esc(topG.k)}</b>` : ''}.${best ? ` Top score: <b>${esc(best.name)}</b> (${fmtScore(best.rating)}).` : ''}</p>
   </section>
@@ -236,22 +249,22 @@ export function tastedView(doc, ui) {
       <div class="kpi"><b>${regions.size}</b><span>Regions</span></div>
       <div class="kpi"><b>${R.length}</b><span>Scored</span></div>
     </div>
-    ${todo.length ? `<button class="card nudge" data-act="todo"><span class="ic gold">${I.star}</span><span><b>${plural(todo.length, 'bottle')} to score</b><small>Tap to score them while you remember</small></span></button>` : ''}
-    <div class="card"><div class="card-h"><span class="ic gold">${I.cal}</span>By month</div>
+    ${todo.length ? `<button class="card nudge" data-act="todo"><span><b>${plural(todo.length, 'bottle')} to score</b><small>Tap to score them while you remember</small></span></button>` : ''}
+    <div class="card"><div class="card-h">By month</div>
       <div class="months">${months.map(x => `<div class="${x.key === cur ? 'cur' : ''}"><em>${x.n || ''}</em><i style="height:${x.n ? Math.max(8, x.n / mm * 100) : 4}%"></i><span>${x.m}</span></div>`).join('')}</div></div>
-    <div class="card"><div class="card-h"><span class="ic crimson">${I.globe}</span>Regions you've drunk</div>
+    <div class="card"><div class="card-h">Regions you've drunk</div>
       <div class="mapwrap">${mapSvg(Object.values(pm))}</div>
       ${Object.keys(beyond).length ? `<div class="muted small" style="margin:10px 0 6px">Beyond the map</div><div class="chips static">${Object.entries(beyond).sort((a, b) => b[1] - a[1]).map(([k, n]) => `<span class="chip">${flag(k.split(', ').pop())} ${esc(k)} <i>${n}</i></span>`).join('')}</div>` : ''}
     </div>
-    <div class="card"><div class="card-h"><span class="ic gold">${I.grape}</span>Old World vs New World</div>
+    <div class="card"><div class="card-h">Old World vs New World</div>
       <div class="split"><div style="width:${op}%"></div></div>
       <div class="split-l"><span><b>${op}%</b> Old World</span><span><b>${100 - op}%</b> New World</span></div>
       <div style="height:12px"></div>${bars(group(W, 'grape', sumB).sort((a, b) => b.v - a.v).slice(0, 6), r => r.v + ' btl')}
     </div>
     <div class="seg" id="tasteSeg">${['country', 'region', 'grape', 'type'].map(k => `<button data-k="${k}" class="${gk === k ? 'on' : ''}">${k[0].toUpperCase() + k.slice(1)}</button>`).join('')}</div>
-    <div class="card"><div class="card-h"><span class="ic gold">${I.starFill}</span>Your best-rated ${gk === 'country' ? 'countries' : gk + 's'}</div>${bars(loved, r => r.v.toFixed(1), gk === 'type' ? k => TCOL[k] : null)}</div>
-    <div class="card"><div class="card-h"><span class="ic crimson">${I.chart}</span>What you drink most</div>${bars(drank, r => r.v + ' btl', gk === 'type' ? k => TCOL[k] : null)}</div>
-    ${R.length ? `<div class="card"><div class="card-h"><span class="ic gold">${I.chart}</span>Your scores</div>
+    <div class="card"><div class="card-h">Your best-rated ${gk === 'country' ? 'countries' : gk + 's'}</div>${bars(loved, r => r.v.toFixed(1), gk === 'type' ? k => TCOL[k] : null)}</div>
+    <div class="card"><div class="card-h">What you drink most</div>${bars(drank, r => r.v + ' btl', gk === 'type' ? k => TCOL[k] : null)}</div>
+    ${R.length ? `<div class="card"><div class="card-h">Your scores</div>
       <div class="hist">${hist.map((n, i) => `<div><em>${n || ''}</em><i style="height:${n ? Math.max(8, n / hm * 100) : 3}%"></i><span>${i + 1}</span></div>`).join('')}</div></div>` : ''}
     <h2 class="sec serif">What you've had</h2>
     ${Object.entries(byMonth).map(([k, ws]) => `<h3 class="grp">${monthName(k)}<span>${sumB(ws)}</span></h3>
@@ -274,19 +287,19 @@ export function detailView(w, doc) {
   ].filter(f => f[1])
   return `<div class="detail">
     <div class="d-top"><button class="icon-btn" data-close aria-label="Back">${I.back}</button><button class="icon-btn" data-edit="${esc(w.id)}" aria-label="Edit wine">${I.edit}</button></div>
-    <div class="d-hero" style="--tc:${TCOL[w.type] || '#c23b55'}">
+    <div class="d-hero band">${scene()}
       <div class="d-bottle">${thumb(w, 'huge')}</div>
       <label class="photo-btn">${I.camera}<span>${w.label ? 'Change photo' : 'Add label photo'}</span><input type="file" accept="image/*" data-photo="${esc(w.id)}" hidden></label>
     </div>
     <div class="d-head">
-      <div class="eyebrow gold spaced">${esc([w.region, w.country].filter(Boolean).join(', '))}</div>
+      <div class="eyebrow spaced">${esc([w.region, w.country].filter(Boolean).join(', '))}</div>
       <h1 class="serif">${esc(w.name)}</h1>
       <div class="d-sub">${esc([w.producer, w.vintage].filter(Boolean).join(', '))}</div>
       <div class="tags center">${[w.type, bodyOf(w) + ' body', w.price ? money(w.price, doc.currency) : ''].filter(Boolean).map(t => `<span class="tag">${esc(t)}</span>`).join('')}</div>
     </div>
     <div class="pad">
       ${w.consumed > 0 ? `<div class="card score-card" data-score="${esc(w.id)}">
-        <div class="card-h"><span class="ic gold">${I.starFill}</span>Your score<span class="sv" id="sv"></span></div>
+        <div class="card-h">Your score<span class="sv" id="sv"></span></div>
         <div class="score-big"><b id="scoreN">${fmtScore(w.rating)}</b><span id="scoreW">${scoreWord(w.rating)}</span></div>
         <input type="range" class="rng" id="scoreR" min="0" max="10" step="0.5" value="${w.rating || 0}" style="--p:${(w.rating || 0) * 10}%" aria-label="Score from 0 to 10">
         <div class="rng-l"><span>0</span><span>5</span><span>10</span></div>
@@ -300,18 +313,18 @@ export function detailView(w, doc) {
         ${!w.notes && !k.n ? '<p class="quote dim">No notes yet. Tap the pencil to add yours.</p>' : ''}
         ${last?.aromas?.length ? `<div class="tags">${last.aromas.map(a => `<span class="tag">${esc(a)}</span>`).join('')}</div>` : ''}
       </div>
-      ${k.k ? `<div class="card"><div class="card-h"><span class="ic gold">${I.globe}</span>Good to know</div><p class="p">${esc(k.k)}</p></div>` : ''}
-      ${k.t ? `<div class="card"><div class="card-h"><span class="ic crimson">${I.spark}</span>For your palate</div><p class="p">${esc(k.t)}</p></div>` : ''}
+      ${k.k ? `<div class="card"><div class="card-h">Good to know</div><p class="p">${esc(k.k)}</p></div>` : ''}
+      ${k.t ? `<div class="card"><div class="card-h">For your palate</div><p class="p">${esc(k.t)}</p></div>` : ''}
       <div class="card facts">${facts.map(([a, b]) => `<div><span>${a}</span><b>${esc(b)}</b></div>`).join('')}</div>
-      ${(w.tastings || []).length ? `<div class="card"><div class="card-h"><span class="ic gold">${I.glass}</span>Your tastings</div>
+      ${(w.tastings || []).length ? `<div class="card"><div class="card-h">Your tastings</div>
         ${[...w.tastings].reverse().map(t => `<div class="trow"><div><b>${fmtDate(t.d)}</b>${t.score > 0 ? `<span class="lscore sm">${fmtScore(t.score)}</span>` : ''}</div>
           <small>${esc([t.hue, ...(t.aromas || [])].filter(Boolean).join(' · '))}</small>
           ${t.notes ? `<p>“${esc(t.notes)}”</p>` : ''}</div>`).join('')}</div>` : ''}
     </div>
     <div class="d-actions">
       ${inStock(w)
-        ? `<button class="btn wide" data-taste="${esc(w.id)}">${I.glass} Open &amp; taste</button><button class="btn ghost" data-addbottle="${esc(w.id)}" aria-label="Add one bottle">${I.plus}1</button>`
-        : `<button class="btn wide" data-addbottle="${esc(w.id)}">Add to cellar</button><button class="btn ghost" data-taste="${esc(w.id)}">${I.glass} Log tasting</button>`}
+        ? `<button class="btn wide" data-taste="${esc(w.id)}">Open &amp; taste</button><button class="btn ghost" data-addbottle="${esc(w.id)}" aria-label="Add one bottle">${I.plus}1</button>`
+        : `<button class="btn wide" data-addbottle="${esc(w.id)}">Add to cellar</button><button class="btn ghost" data-taste="${esc(w.id)}">Log tasting</button>`}
     </div>
   </div>`
 }

@@ -3,7 +3,7 @@ import {
   requestPasswordRecovery, updateUser, MissingIdentityError,
 } from '@netlify/identity'
 import { S, DEMO, onChange, loadLocal, clearLocal, pull, commit, setOwner, uploadLabel, deleteLabel, shrinkImage } from './store.js'
-import { nextView, nextBody, nextOrder, cellarView, tastedView, detailView, FKEYS, fval } from './views.js'
+import { nextView, nextBody, nextOrder, cellarView, tastedView, detailView, FKEYS, fval, scene } from './views.js'
 import { importHandover } from './importer.js'
 import { TYPES, BODIES, esc, uid, today, scoreWord, fmtScore, aromasFor, huesFor, bodyOf, inStock } from './wine.js'
 import { I } from './icons.js'
@@ -59,9 +59,10 @@ function authView(mode = 'login', msg = '') {
     invite: ['Welcome. Choose a password', 'Create account'],
   }[mode]
   app.innerHTML = `<main class="auth">
-    <div class="auth-glow"></div>
-    <div class="brand-big">MY CELLAR</div>
-    <p class="lead">Your bottles. Your palate.</p>
+    <div class="auth-band band">${scene()}
+      <div class="lockup"><span>My</span><b>Cellar</b></div>
+      <p class="lead">Your bottles. Your palate.</p>
+    </div>
     ${DEMO ? '<p class="demo-note">Preview: any email and password will do. Nothing leaves this browser.</p>' : ''}
     <form id="authForm" class="auth-card" data-mode="${mode}">
       <h2 class="serif">${t[0]}</h2>
@@ -132,6 +133,7 @@ function wireCarousel() {
       if (i === ui.nextIdx || !list[i]) return
       ui.nextIdx = i
       document.querySelectorAll('.pager i').forEach((d, n) => d.classList.toggle('on', n === i))
+      const hc = $('.hb-count'); if (hc) hc.textContent = `${i + 1} / ${list.length}`
       $('#nextBody').innerHTML = nextBody(list[i])
     }, 90)
   }, { passive: true })
@@ -334,10 +336,21 @@ function filtersSheet() {
   el.addEventListener('change', e => { const k = e.target.dataset.f; if (k) { ui[k] = e.target.value; render() } })
 }
 
+// ----- menu (full screen of big words) -----
+function menuSheet() {
+  const st = S.doc.wines.filter(inStock).reduce((a, w) => a + w.qty, 0)
+  const drunk = S.doc.wines.reduce((a, w) => a + (w.consumed || 0), 0)
+  openSheet(`<nav class="menu">
+    <div class="t-top"><button class="icon-btn plain" data-close aria-label="Close menu">${I.close}</button><span class="menu-brand">My Cellar</span><span></span></div>
+    <div class="menu-links">${TABS.map(([k, l]) => `<button data-go="${k}" class="${ui.tab === k ? 'on' : ''}">${l}</button>`).join('')}
+      <button class="soft" data-go="add">Add a bottle</button><button class="soft" data-go="account">Account</button></div>
+    <div class="menu-foot"><span>${st} in stock</span><span>${drunk} bottles drunk</span></div></nav>`, 'menu-sheet')
+}
+
 // ----- settings -----
 function settingsSheet() {
   const el = openSheet(`<div class="form"><div class="t-top"><button class="icon-btn" data-close aria-label="Close">${I.close}</button><div class="serif t-title">Account</div></div>
-    <div class="card full acct"><span class="ic gold">${I.user}</span><div><b>${esc(user?.email || '')}</b><small class="sync ${S.status}" id="sync2">${statusText()}</small></div></div>
+    <div class="card full acct"><div><b>${esc(user?.email || '')}</b><small class="sync ${S.status}" id="sync2">${statusText()}</small></div></div>
     <label class="full">Your palate<textarea id="profile" rows="4" placeholder="What you like, so tips can be written for you">${esc(S.doc.profile || '')}</textarea></label>
     <button class="btn ghost full left" data-act="import">${I.upload} Import from the old app</button>
     <button class="btn ghost full left" data-act="export">${I.download} Download a backup</button>
@@ -396,6 +409,12 @@ document.addEventListener('click', e => {
   const t = e.target
   const authLink = t.closest('[data-auth]'); if (authLink) { e.preventDefault(); return authView(authLink.dataset.auth) }
   if (t.closest('[data-close]')) return closeSheet()
+  const go = t.closest('[data-go]'); if (go) {
+    const k = go.dataset.go; closeAll()
+    if (k === 'add') return setTimeout(() => wineForm(), 280)
+    if (k === 'account') return setTimeout(settingsSheet, 280)
+    ui.tab = k; render(); window.scrollTo(0, 0); return
+  }
   const tab = t.closest('.tabs [data-tab]'); if (tab) { closeAll(); ui.tab = tab.dataset.tab; render(); window.scrollTo(0, 0); return }
   const taste = t.closest('[data-taste]'); if (taste) return tastingSession(taste.dataset.taste)
   const edit = t.closest('[data-edit]'); if (edit) return wineForm(edit.dataset.edit)
@@ -412,6 +431,7 @@ document.addEventListener('click', e => {
   if (act === 'add') return wineForm()
   if (act === 'filters') return filtersSheet()
   if (act === 'settings') return settingsSheet()
+  if (act === 'menu') return menuSheet()
   if (act === 'import') return importSheet()
   if (act === 'export') return exportBackup()
   if (act === 'todo') return todoSheet()
@@ -443,6 +463,7 @@ async function start() {
     if (DEMO && window.MC_SEED?.doc) S.doc = JSON.parse(JSON.stringify(window.MC_SEED.doc))
   }
   render()
+  window.scrollTo(0, 0)
   await pull()
   render()
 }
