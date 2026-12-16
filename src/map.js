@@ -19,19 +19,31 @@ const LAND=[
 const MW=800,MX=MW/52,MY=MX*1.4,MH=Math.round(24.5*MY);
 const px=(lo,la)=>[(lo+11)*MX,(54.5-la)*MY];
 
-export function mapSvg(pts) {
+export function mapSvg(pts, sel = '') {
+  // Zoom in around the selected region so close-together dots separate.
+  const f = sel && pts.find(p => p.k === sel), z = f ? 3 : 1, k = 1 / Math.pow(z, .75)
+  let vb = `0 0 ${MW} ${MH}`
+  if (f) {
+    const [cx, cy] = px(f.lon, f.lat), w = MW / z, h = MH / z
+    vb = `${Math.min(MW - w, Math.max(0, cx - w / 2)).toFixed(1)} ${Math.min(MH - h, Math.max(0, cy - h / 2)).toFixed(1)} ${w.toFixed(1)} ${h.toFixed(1)}`
+  }
   const paths = LAND.map(poly => 'M' + poly.map(([a, b]) => px(a, b).map(v => v.toFixed(1)).join(',')).join('L') + 'Z')
   const land = `<path class="landf" d="${paths.join('')}"/>` + paths.map(d => `<path class="land" d="${d}"/>`).join('')
   const names = [['FRANCE', 2.6, 47.3], ['ITALY', 13.2, 41.6], ['SPAIN', -3.6, 39.6], ['GERMANY', 10.3, 51.3], ['LEBANON', 37.5, 33.3], ['PORTUGAL', -7.2, 39.2]]
-    .map(([n, a, b]) => { const [x, y] = px(a, b); return `<text class="cn" x="${x}" y="${y}">${n}</text>` }).join('')
+    .map(([n, a, b]) => { const [x, y] = px(a, b); return `<text class="cn" x="${x}" y="${y}" style="font-size:${(11 * k).toFixed(1)}px">${n}</text>` }).join('')
   const lbl = []
+  let selLbl = ''
+  if (f) {
+    const [x, y] = px(f.lon, f.lat), r = (6 + Math.sqrt(f.n) * 3.4) * k
+    lbl.push([x, y]); selLbl = `<text class="rlbl on" x="${x + r + 4 * k}" y="${y + 5 * k}" style="font-size:${(17 * k).toFixed(1)}px;stroke-width:${(4 * k).toFixed(1)}px">${esc(f.k)}</text>`
+  }
   const dots = [...pts].sort((a, b) => b.n - a.n).map(p => {
-    const [x, y] = px(p.lon, p.lat), r = 6 + Math.sqrt(p.n) * 3.4
+    const [x, y] = px(p.lon, p.lat), r = (6 + Math.sqrt(p.n) * 3.4) * k, near = 60 * k
     let t = ''
-    if (p.n >= 2 && !lbl.some(q => Math.hypot(q[0] - x, q[1] - y) < 60)) { lbl.push([x, y]); t = `<text class="rlbl" x="${x + r + 4}" y="${y + 5}">${esc(p.k)}</text>` }
-    return `<g><title>${esc(p.k)}: ${p.n} bottle${p.n > 1 ? 's' : ''}</title><circle class="rhalo" cx="${x}" cy="${y}" r="${r * 1.7}"/><circle class="rdot" cx="${x}" cy="${y}" r="${r}"/><text class="rnum" x="${x}" y="${y + 4}">${p.n}</text></g>${t}`
+    if (p.k !== sel && (p.n >= 2 || f) && !lbl.some(q => Math.hypot(q[0] - x, q[1] - y) < near)) { lbl.push([x, y]); t = `<text class="rlbl${p.k === sel ? ' on' : ''}" x="${x + r + 4 * k}" y="${y + 5 * k}" style="font-size:${(15 * k).toFixed(1)}px;stroke-width:${(4 * k).toFixed(1)}px">${esc(p.k)}</text>` }
+    return `<g class="rg${p.k === sel ? ' on' : ''}" data-reg="${esc(p.k)}" role="button" tabindex="0"><title>${esc(p.k)}: ${p.n} bottle${p.n > 1 ? 's' : ''}</title><circle class="rhalo" cx="${x}" cy="${y}" r="${r * 1.7}"/><circle class="rdot" cx="${x}" cy="${y}" r="${r}"/><text class="rnum" x="${x}" y="${y + 4 * k}" style="font-size:${(10 * k).toFixed(1)}px">${p.n}</text></g>${t}`
   }).join('')
-  return `<svg viewBox="0 0 ${MW} ${MH}" role="img" aria-label="Map of the regions you have drunk">${land}${names}${dots}</svg>`
+  return `<svg viewBox="${vb}" role="img" aria-label="Map of the regions you have drunk">${land}${names}${dots}${selLbl}</svg>`
 }
 
 export function inMap(c) { return c && c[0] > -11 && c[0] < 41 && c[1] > 30 && c[1] < 54.5 }

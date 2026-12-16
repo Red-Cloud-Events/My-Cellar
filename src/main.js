@@ -3,14 +3,14 @@ import {
   requestPasswordRecovery, updateUser, MissingIdentityError,
 } from '@netlify/identity'
 import { S, DEMO, onChange, loadLocal, clearLocal, pull, commit, setOwner, uploadLabel, deleteLabel, shrinkImage } from './store.js'
-import { nextView, nextBody, nextOrder, cellarView, tastedView, detailView, FKEYS, fval, scene, photoLinks } from './views.js'
+import { nextView, nextBody, nextOrder, cellarView, tastedView, detailView, homeView, homeMap, regionPoints, regionPanel, regionChips, FKEYS, fval, scene, photoLinks } from './views.js'
 import { importHandover } from './importer.js'
 import { TYPES, BODIES, esc, uid, today, scoreWord, fmtScore, aromasFor, huesFor, bodyOf, inStock } from './wine.js'
 import { I } from './icons.js'
 
 const $ = s => document.querySelector(s)
 const app = $('#app')
-const ui = { tab: 'next', status: 'in', type: '', q: '', country: '', region: '', grape: '', body: '', sort: 'added', group: '', taste: 'country', nextIdx: 0 }
+const ui = { tab: 'home', reg: '', status: 'in', type: '', q: '', country: '', region: '', grape: '', body: '', sort: 'added', group: '', taste: 'country', nextIdx: 0 }
 let user = null
 const W = id => S.doc.wines.find(w => w.id === id)
 
@@ -121,18 +121,17 @@ async function onAuthSubmit(form) {
 }
 
 // ---------- app shell ----------
-const TABS = [['next', 'Next', I.clock], ['cellar', 'Cellar', I.box], ['tasted', 'Tasted', I.star]]
+const TABS = [['home', 'Home', I.clock], ['cellar', 'Cellar', I.box], ['tasted', 'Tasted', I.star]]
 function render() {
   if (!user) return authView()
   document.body.dataset.tab = ui.tab
   const keepQ = document.activeElement?.id === 'fQ'
   const scrollY = window.scrollY
-  const view = ui.tab === 'cellar' ? cellarView(S.doc, ui) : ui.tab === 'tasted' ? tastedView(S.doc, ui) : nextView(S.doc, ui.nextIdx)
+  const view = ui.tab === 'cellar' ? cellarView(S.doc, ui) : ui.tab === 'tasted' ? tastedView(S.doc, ui) : homeView(S.doc, ui)
   app.innerHTML = `<main class="screen">${view}<div class="sync ${S.status}" id="sync">${statusText()}</div></main>
     <nav class="tabbar"><div class="tabs">${TABS.map(([k, l, ic]) => `<button data-tab="${k}" class="${ui.tab === k ? 'on' : ''}">${ic}<span>${l}</span></button>`).join('')}</div>
     <button class="fab" data-act="add" aria-label="Add a bottle">${I.plus}</button></nav>`
   if (keepQ) { const q = $('#fQ'); q.focus(); q.setSelectionRange(q.value.length, q.value.length); window.scrollTo(0, scrollY) }
-  if (ui.tab === 'next') wireCarousel()
 }
 
 function wireCarousel() {
@@ -364,6 +363,17 @@ function photoLinkSheet(id) {
   })
 }
 
+// ----- home map: pick a region -----
+function pickRegion(k) {
+  ui.reg = ui.reg === k ? '' : k
+  const W = S.doc.wines.filter(w => w.consumed > 0), { pts, beyond } = regionPoints(W)
+  const m = $('#homeMap'); if (!m) return
+  m.innerHTML = homeMap(pts, ui.reg)
+  $('#regChips').innerHTML = regionChips([...pts, ...beyond], ui.reg)
+  $('#regPanel').innerHTML = regionPanel(S.doc, ui.reg)
+  if (ui.reg) m.scrollIntoView({ behavior: 'smooth', block: 'start' })
+}
+
 // ----- filters -----
 function filtersSheet() {
   const byStatus = S.doc.wines.filter(w => ui.status === 'all' || (ui.status === 'in' ? inStock(w) : w.consumed > 0))
@@ -440,7 +450,7 @@ function importSheet() {
       S.doc = doc; commit()
       msg.innerHTML = `<div class="ok">${I.check}<div><b>Imported</b><small>${summary.wines} wines · ${summary.inStock} in stock · ${summary.drunk} bottles drunk · ${summary.scores} scores · ${summary.photos} label photos · ${summary.know} wine notes</small></div></div>
         <button class="btn wide" data-act="seecellar" style="margin-top:14px">Open my cellar</button>`
-      ui.tab = 'next'; ui.nextIdx = 0; render()
+      ui.tab = 'home'; render()
     } catch (e) { msg.innerHTML = `<span class="bad">${esc(e.message || e)}</span>` }
   }
   el.querySelector('#impFiles').addEventListener('change', e => e.target.files.length && run(e.target.files))
@@ -471,6 +481,8 @@ document.addEventListener('click', e => {
   const taste = t.closest('[data-taste]'); if (taste) return tastingSession(taste.dataset.taste)
   const edit = t.closest('[data-edit]'); if (edit) return wineForm(edit.dataset.edit)
   const notes = t.closest('[data-notes]'); if (notes) return notesForm(notes.dataset.notes)
+  const gt = t.closest('[data-goto]'); if (gt) { closeAll(); ui.tab = gt.dataset.goto; render(); window.scrollTo(0, 0); return }
+  const rg = t.closest('[data-reg]'); if (rg) return pickRegion(rg.dataset.reg)
   const il = t.closest('[data-imglink]'); if (il) return photoLinkSheet(il.dataset.imglink)
   const ab = t.closest('[data-addbottle]'); if (ab) {
     const w = W(ab.dataset.addbottle); w.qty = (w.qty || 0) + 1; w.u = Date.now(); commit(); refreshDetail(); render(); return toast(`${w.qty} in your cellar ✓`)
@@ -486,7 +498,7 @@ document.addEventListener('click', e => {
   if (act === 'settings') return settingsSheet()
   if (act === 'menu') return menuSheet()
   if (act === 'enter') return start()
-  if (act === 'seecellar') { closeAll(); ui.tab = 'next'; render(); window.scrollTo(0, 0); return }
+  if (act === 'seecellar') { closeAll(); ui.tab = 'home'; render(); window.scrollTo(0, 0); return }
   if (act === 'heroclear') { try { localStorage.removeItem(HERO_KEY) } catch { } closeAll(); return toast('Back to the vineyard ✓') }
   if (act === 'import') return importSheet()
   if (act === 'export') return exportBackup()
@@ -497,6 +509,7 @@ document.addEventListener('click', e => {
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && stack.length) closeSheet()
   if (e.key === 'Enter' && e.target.matches?.('.wcard')) openDetail(e.target.dataset.open)
+  if (e.key === 'Enter' && e.target.matches?.('.rg')) pickRegion(e.target.dataset.reg)
 })
 document.addEventListener('input', e => { if (e.target.id === 'fQ') { ui.q = e.target.value; render() } })
 document.addEventListener('submit', e => { if (e.target.id === 'authForm') { e.preventDefault(); onAuthSubmit(e.target) } })

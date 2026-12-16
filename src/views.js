@@ -117,6 +117,76 @@ function onboarding() {
     </div></section>`
 }
 
+// ---------- Home dashboard ----------
+const nbOf = w => w.consumed || 0
+// Bottles drunk per region (or country when no region), split into on-map points and the rest.
+export function regionPoints(W) {
+  const pm = {}, beyond = {}
+  W.forEach(w => {
+    const key = w.region || w.country; if (!key) return
+    const c = REG[w.region] || CEN[w.country]
+    if (inMap(c)) (pm[key] = pm[key] || { k: key, lon: c[0], lat: c[1], n: 0 }).n += nbOf(w)
+    else (beyond[key] = beyond[key] || { k: key, country: w.country, n: 0 }).n += nbOf(w)
+  })
+  return { pts: Object.values(pm), beyond: Object.values(beyond) }
+}
+
+export function regionPanel(doc, key) {
+  if (!key) return '<p class="hint">Tap a region on the map to see what you drank there.</p>'
+  const ws = doc.wines.filter(w => w.consumed > 0 && (w.region || w.country) === key)
+    .sort((a, b) => (b.rating || 0) - (a.rating || 0))
+  if (!ws.length) return ''
+  const R = ws.filter(w => w.rating > 0), n = sum(ws, nbOf)
+  return `<div class="reg-panel"><div class="reg-h"><h3 class="serif">${flag(ws[0].country)} ${esc(key)}</h3>
+      <span>${plural(n, 'bottle')}${R.length ? ` · avg ${avg(R.map(w => w.rating)).toFixed(1)}` : ''}</span></div>
+    <div class="rows">${ws.map(w => `<button class="lrow" data-open="${esc(w.id)}">
+      <span class="lthumb">${thumb(w)}</span>
+      <span class="lmain"><b>${esc(w.name)}${w.vintage ? ' ' + w.vintage : ''}</b><small>${esc(w.producer || '')}${nbOf(w) > 1 ? ' · ' + nbOf(w) + ' bottles' : ''}</small></span>
+      <span class="lscore ${w.rating > 0 ? '' : 'none'}">${fmtScore(w.rating)}</span></button>`).join('')}</div></div>`
+}
+
+export const homeMap = (pts, key) => mapSvg(pts, key) + (key ? `<button class="map-reset" data-reg="${esc(key)}">Show all</button>` : '')
+
+export function regionChips(all, key) {
+  return all.sort((a, b) => b.n - a.n).map(p => `<button data-reg="${esc(p.k)}" class="${p.k === key ? 'on' : ''}">${esc(p.k)} <i>${p.n}</i></button>`).join('')
+}
+
+export function homeView(doc, ui) {
+  if (!doc.wines.length) return onboarding()
+  const W = doc.wines.filter(w => w.consumed > 0)
+  const stockN = sum(doc.wines.filter(inStock), w => w.qty), bottles = sum(W, nbOf)
+  const recent = [...W].sort((a, b) => (b.lastDrunk || '').localeCompare(a.lastDrunk || '')).slice(0, 12)
+  const up = nextOrder(doc.wines)[0]
+  const { pts, beyond } = regionPoints(W)
+  const all = [...pts, ...beyond]
+  const key = all.some(p => p.k === ui.reg) ? ui.reg : ''
+  const scored = W.filter(w => w.rating > 0).length
+  return `<section class="hero band home-hero">${scene()}
+    <div class="hero-bar">${menuBtn}<h1 class="title-center">Home</h1><span></span></div>
+    <div class="lockup"><span>My</span><b>Cellar</b></div>
+    <div class="home-stats"><div><b>${stockN}</b><span>In stock</span></div><div><b>${bottles}</b><span>Drunk</span></div><div><b>${all.length}</b><span>Regions</span></div></div>
+  </section>
+  <section class="pad">
+    <div class="home-btns">
+      <button class="hb" data-goto="cellar"><span class="hb-t">Cellar</span><small>${plural(stockN, 'bottle')} in stock</small><i>→</i></button>
+      <button class="hb" data-act="add"><span class="hb-t">Add a bottle</span><small>Bought something new?</small><i>+</i></button>
+      <button class="hb" data-goto="tasted"><span class="hb-t">Tasted</span><small>${plural(W.length, 'wine')} · ${scored} scored</small><i>→</i></button>
+    </div>
+    ${up ? (() => { const L = readyLine(up.r); return `<button class="card upnext" data-open="${esc(up.w.id)}"><div class="card-h">Drink next<span class="sv ${L.cls}">${esc(L.k)}</span></div>
+      <div class="up-row"><span class="lthumb">${thumb(up.w)}</span><span class="lmain"><b>${esc(up.w.name)}${up.w.vintage ? ' ' + up.w.vintage : ''}</b><small>${esc(up.w.producer || '')}</small></span><i class="arrow">→</i></div></button>` })() : ''}
+    ${recent.length ? `<div class="sec-row"><h2 class="sec">Recently</h2><button class="link" data-goto="tasted">See all</button></div>
+    <div class="hscroll">${recent.map(w => `<button class="rcard" data-open="${esc(w.id)}">
+      <span class="rthumb">${thumb(w)}</span>
+      <span class="eyebrow">${w.lastDrunk ? fmtDate(w.lastDrunk) : 'Undated'}</span>
+      <b>${esc(w.name)}</b><small>${esc([w.producer, w.vintage].filter(Boolean).join(', '))}</small>
+      <span class="lscore ${w.rating > 0 ? '' : 'none'}">${fmtScore(w.rating)}</span></button>`).join('')}</div>` : ''}
+    ${all.length ? `<h2 class="sec">Your map</h2>
+    <div class="mapwrap" id="homeMap">${homeMap(pts, key)}</div>
+    <div id="regPanel">${regionPanel(doc, key)}</div>
+    <div class="chips static reg-chips" id="regChips">${regionChips(all, key)}</div>` : ''}
+  </section>`
+}
+
 // ---------- Cellar ----------
 export const FKEYS = [['country', 'Country'], ['region', 'Region'], ['grape', 'Grape'], ['body', 'Body']]
 export const fval = (w, k) => (k === 'body' ? bodyOf(w) : (w[k] || ''))

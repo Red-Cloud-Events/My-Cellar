@@ -370,3 +370,55 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent) }
 .welcome .enter { margin-top: 26px; min-width: 240px }
 .photo-acts { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center }
 button.photo-btn { background: none; font: 500 11.5px var(--sans) }
+
+/* ---------- home dashboard ---------- */
+.home-hero { padding-bottom: 22px }
+.home-hero .lockup { margin: 26px 0 26px }
+.home-stats { display: grid; grid-template-columns: repeat(3, 1fr); border-top: 1px solid rgba(245, 245, 238, .5) }
+.home-stats div { padding: 12px 0 0; text-align: center }
+.home-stats div + div { border-left: 1px solid rgba(245, 245, 238, .3) }
+.home-stats b { display: block; font: 400 44px/1 var(--serif) }
+.home-stats span { font: 500 11px var(--sans); text-transform: uppercase; letter-spacing: .05em }
+.home-btns { display: grid; margin: 10px 0 18px; border-bottom: 1px solid var(--rule) }
+.hb { display: grid; grid-template-columns: 1fr auto; grid-template-areas: 't i' 's i'; align-items: center; text-align: left; border: 0; border-top: 1px solid var(--rule); background: none; padding: 14px 0; cursor: pointer }
+.hb .hb-t { grid-area: t; font: 400 clamp(40px, 12vw, 54px)/1 var(--serif); text-transform: uppercase }
+.hb small { grid-area: s; font: 400 12px var(--mono); color: var(--mute) }
+.hb i { grid-area: i; font: 300 30px var(--sans); font-style: normal; width: 52px; height: 52px; border: 1px solid var(--ink); border-radius: 50%; display: grid; place-items: center; transition: background .2s }
+.hb:hover i, .hb:active i { background: var(--ink); color: var(--cream) }
+.upnext { cursor: pointer; border-bottom: 1px solid var(--rule); margin-bottom: 4px }
+.upnext .card-h .sv { font: 500 11px var(--sans); text-transform: uppercase; letter-spacing: .04em; color: var(--accent) }
+.upnext .card-h .sv.gold { color: var(--sage) }
+.up-row { display: flex; align-items: center; gap: 12px }
+.up-row .lmain b { font-size: 24px }
+.up-row .arrow { font-style: normal; font-size: 22px }
+.sec-row { display: flex; justify-content: space-between; align-items: baseline; gap: 10px }
+.sec-row .link { flex: none }
+.hscroll { display: flex; gap: 14px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; margin: 0 -20px; padding: 4px 20px 10px }
+.hscroll::-webkit-scrollbar { display: none }
+.rcard { flex: 0 0 158px; scroll-snap-align: start; display: grid; gap: 3px; align-content: start; text-align: left; border: 0; background: none; padding: 0; cursor: pointer; position: relative }
+.rthumb { height: 196px; background: var(--sage); display: grid; place-items: center; overflow: hidden; padding: 12px; margin-bottom: 6px; position: relative }
+.rthumb::after { content: ''; position: absolute; inset: 0; background: var(--grain); opacity: .3; mix-blend-mode: multiply; pointer-events: none }
+.rthumb .bottle-svg { height: 160px; width: auto }
+.rthumb .label-photo { max-width: 100%; max-height: 100%; object-fit: contain; background: #fff }
+.rcard b { font: 400 21px/1.08 var(--serif) }
+.rcard small { color: var(--mute); font-size: 12.5px; line-height: 1.3 }
+.rcard .lscore { position: absolute; top: 8px; right: 8px; min-width: 0; padding: 3px 9px; border-radius: 999px; background: var(--cream); font-size: 17px }
+.rcard .lscore.none { display: none }
+.mapwrap { position: relative; margin: 4px -6px 0; scroll-margin-top: 16px; background: var(--paper) }
+.mapwrap svg { transition: none }
+.land { vector-effect: non-scaling-stroke }
+.rlbl.on { fill: var(--accent) }
+.map-reset { position: absolute; right: 10px; bottom: 10px; border: 1px solid var(--ink); background: var(--cream); border-radius: 999px; padding: 6px 14px; font: 500 11.5px var(--sans); text-transform: uppercase; letter-spacing: .04em; cursor: pointer }
+.reg-chips { margin-top: 18px !important }
+.rg { cursor: pointer; outline: none }
+.rg .rdot { transition: fill .2s } .rg .rhalo { transition: opacity .2s }
+.rg:hover .rdot, .rg:focus-visible .rdot { fill: var(--ink) }
+.rg.on .rdot { fill: var(--accent) } .rg.on .rhalo { fill: var(--accent); opacity: .3 }
+.reg-chips { margin: 10px 0 0 !important; gap: 6px }
+.reg-chips button { border: 1px solid var(--ink); background: none; border-radius: 999px; padding: 6px 13px; font: 500 12px var(--sans); cursor: pointer; scroll-margin-top: 20px }
+.reg-chips button i { font: 400 11px var(--mono); font-style: normal; color: var(--mute); margin-left: 3px }
+.reg-chips button.on { background: var(--accent); border-color: var(--accent); color: var(--cream) } .reg-chips button.on i { color: var(--cream) }
+.reg-panel { margin-top: 16px }
+.reg-h { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin-bottom: 8px }
+.reg-h h3 { font: 400 34px/1 var(--serif) }
+.reg-h span { font: 400 11.5px var(--mono); color: var(--mute) }
