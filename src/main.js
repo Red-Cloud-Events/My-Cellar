@@ -3,9 +3,9 @@ import {
   requestPasswordRecovery, updateUser, MissingIdentityError,
 } from '@netlify/identity'
 import { S, DEMO, onChange, loadLocal, clearLocal, pull, commit, setOwner, uploadLabel, deleteLabel, shrinkImage } from './store.js'
-import { nextView, nextBody, nextOrder, cellarView, tastedView, detailView, homeView, homeMap, regionPoints, regionPanel, regionChips, FKEYS, fval, scene, photoLinks } from './views.js'
+import { nextView, nextBody, nextOrder, cellarView, tastedView, detailView, homeView, avatar, AVATARS, homeMap, regionPoints, regionPanel, regionChips, FKEYS, fval, scene, photoLinks } from './views.js'
 import { importHandover } from './importer.js'
-import { aiFill, aiKey, AI_KEY, aiDeepen } from './lookup.js'
+import { aiFill, aiKey, AI_KEY, aiDeepen, aiStyle } from './lookup.js'
 import { mountRegionMap } from './regionmap.js'
 import { TYPES, BODIES, esc, uid, today, scoreWord, fmtScore, aromasFor, huesFor, bodyOf, inStock } from './wine.js'
 import { I } from './icons.js'
@@ -134,7 +134,49 @@ function render() {
     <nav class="tabbar"><div class="tabs">${TABS.map(([k, l, ic]) => `<button data-tab="${k}" class="${ui.tab === k ? 'on' : ''}">${ic}<span>${l}</span></button>`).join('')}</div>
     <button class="fab" data-act="add" aria-label="Add a bottle">${I.plus}</button></nav>`
   if (keepQ) { const q = $('#fQ'); q.focus(); q.setSelectionRange(q.value.length, q.value.length); window.scrollTo(0, scrollY) }
+  if (ui.tab === 'home') autoStyle()
 }
+
+// "Your wine style" on Home: rewritten by the AI whenever more bottles have been consumed or your palate notes change.
+let styleBusy = false
+function autoStyle() {
+  const W = S.doc.wines.filter(w => w.consumed > 0), me = S.doc.me || {}
+  const n = W.reduce((a, w) => a + (w.consumed || 0), 0), sig = n + '|' + (S.doc.profile || '')
+  if (!aiKey() || styleBusy || !W.length || me.styleSig === sig) return
+  styleBusy = true; ui.styling = true
+  aiStyle(W, S.doc.profile || '')
+    .then(st => { S.doc.me = { ...(S.doc.me || {}), style: st, styleSig: sig }; S.doc.u = Date.now(); commit() })
+    .catch(e => { console.warn('style', e.message); S.doc.me = { ...(S.doc.me || {}), styleSig: sig } })
+    .finally(() => { styleBusy = false; ui.styling = false; if (ui.tab === 'home' && !stack.length) { const y = window.scrollY; render(); window.scrollTo(0, y) } })
+}
+
+// ----- profile -----
+function profileSheet() {
+  const me = { ...(S.doc.me || {}) }
+  const el = openSheet(`<div class="form profile-form"><div class="t-top"><button class="icon-btn" data-close aria-label="Close">${I.close}</button><div class="serif t-title">Profile</div></div>
+    <div class="pf-av" id="pfAv">${avatar(me, 'xl')}</div>
+    <div class="form-acts center"><label class="btn ghost small">${I.camera} Upload photo<input type="file" accept="image/*" id="pfPhoto" hidden></label>${me.photo || me.icon ? '<button class="btn ghost small" id="pfClear">Remove</button>' : ''}</div>
+    <div class="eyebrow spaced pf-h">Or choose an icon</div>
+    <div class="pf-icons">${Object.entries(AVATARS).map(([k, svg]) => `<button type="button" data-icon="${k}" class="${me.icon === k && !me.photo ? 'on' : ''}" aria-label="${k}">${svg}</button>`).join('')}</div>
+    <label class="full">Your name<input id="pfName" value="${esc(me.name || '')}" placeholder="First name" autocomplete="given-name"></label>
+    <label class="full">Your palate<textarea id="pfPalate" rows="3" placeholder="What you like, so your style and tips are written for you">${esc(S.doc.profile || '')}</textarea></label>
+    <button class="btn wide" id="pfSave">Save</button></div>`, 'form-sheet')
+  const draw = () => { el.querySelector('#pfAv').innerHTML = avatar(me, 'xl'); el.querySelectorAll('[data-icon]').forEach(b => b.classList.toggle('on', !me.photo && b.dataset.icon === me.icon)) }
+  el.querySelector('#pfPhoto').addEventListener('change', async e => {
+    const f = e.target.files[0]; if (!f) return
+    const blob = await shrinkImage(f, 320)
+    me.photo = await new Promise(ok => { const r = new FileReader(); r.onload = () => ok(r.result); r.readAsDataURL(blob) }); draw()
+  })
+  el.querySelector('#pfClear')?.addEventListener('click', () => { delete me.photo; delete me.icon; draw() })
+  el.querySelector('.pf-icons').addEventListener('click', e => { const b = e.target.closest('[data-icon]'); if (!b) return; delete me.photo; me.icon = b.dataset.icon; draw() })
+  el.querySelector('#pfName').addEventListener('input', e => { me.name = e.target.value; if (!me.photo && !me.icon) draw() })
+  el.querySelector('#pfSave').addEventListener('click', () => {
+    me.name = el.querySelector('#pfName').value.trim()
+    S.doc.me = me; S.doc.profile = el.querySelector('#pfPalate').value.trim(); S.doc.u = Date.now()
+    commit(); closeSheet(); render(); toast('Profile saved ✓')
+  })
+}
+
 
 function wireCarousel() {
   const car = $('#car'); if (!car) return
@@ -618,6 +660,7 @@ document.addEventListener('click', e => {
   const act = t.closest('[data-act]')?.dataset.act
   if (act) e.preventDefault()
   if (act === 'add') return wineForm()
+  if (act === 'profile') return profileSheet()
   if (act === 'missingpics') { closeSheet(); return setTimeout(missingPicsSheet, 280) }
   if (act === 'filters') return filtersSheet()
   if (act === 'settings') return settingsSheet()

@@ -131,3 +131,21 @@ Other wines in this cellar and tasting log: ${others || 'none yet'}.${profile ? 
     m: clean(d.winemaker), r: clean(d.region), w: /^https:\/\/[^\s"<>]+$/.test(clean(d.website)) ? clean(d.website) : '', ...(ok(d.lat, -90, 90) && ok(d.lon, -180, 180) && (d.lat || d.lon) ? { ll: [d.lon, d.lat] } : {}),
   }
 }
+
+// ---------- "Your wine style" on Home ----------
+const STYLE = {
+  type: 'object', additionalProperties: false, required: ['title', 'text'],
+  properties: {
+    title: { type: 'string', description: 'a short, elegant name for their style, 2 to 5 words, e.g. "Right Bank classicist"' },
+    text: { type: 'string', description: '2-3 sentences in the second person describing their taste: styles, grapes and regions they return to, what they score highest, and one gentle suggestion to explore next' },
+  },
+}
+export async function aiStyle(wines, profile = '') {
+  const list = wines.map(w => [w.producer, w.name, w.vintage, w.type, w.grape, w.region, w.country].filter(Boolean).join(' / ') + ` x${w.consumed || 1}` + (w.rating > 0 ? `, scored ${w.rating}/10` : '')).join('\n')
+  const d = await ask({
+    system: 'You describe a wine drinker\'s personal style for the profile on their cellar app. Warm, precise and understated, like a good sommelier. Plain text, no markdown.',
+    content: [{ type: 'text', text: `Wines they have drunk:\n${list}${profile ? '\nIn their own words: ' + profile : ''}` }],
+    schema: STYLE,
+  })
+  return { title: clean(d.title), text: clean(d.text) }
+}

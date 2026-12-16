@@ -518,3 +518,54 @@ label.filled input, label.filled select { background: #eef0e4 }
 .writing { text-align: center; margin: 30px 0 0; font: italic 400 15px var(--text); color: var(--mute); animation: mc-breathe 2.4s ease-in-out infinite }
 @keyframes mc-breathe { 50% { opacity: .45 } }
 .link-out { display: inline-block; margin-top: 6px; font: 500 11px var(--sans); letter-spacing: .06em; text-transform: uppercase; color: var(--ink); border-bottom: 1px solid var(--rule); padding-bottom: 2px }
+
+/* ---------- Tab bar: sage, fills in on hover and on the current tab ---------- */
+.tabs { border-color: var(--sage); padding: 5px; gap: 2px; box-shadow: 0 8px 28px -14px rgba(67, 74, 56, .45) }
+.tabs button { color: var(--sage); transition: background-color .45s cubic-bezier(.22, 1, .36, 1), color .45s cubic-bezier(.22, 1, .36, 1) }
+@media (hover: hover) { .tabs button:not(.on):hover { background: rgba(67, 74, 56, .1) } }
+.tabs button.on { background: var(--sage); color: var(--cream) }
+.tabs button:focus-visible { outline: 1px solid var(--sage); outline-offset: 2px }
+.fab { background: var(--sage); transition: transform .3s cubic-bezier(.22, 1, .36, 1), background-color .3s }
+@media (hover: hover) { .fab:hover { background: var(--sage2) } }
+
+/* ---------- Home: profile, currently drinking, style ---------- */
+.me { margin: 6px 0 22px }
+.me-row { display: flex; align-items: center; gap: 14px; padding: 6px 0 18px }
+.me-av { border: 0; background: none; padding: 0; cursor: pointer }
+.me-hi { flex: 1; min-width: 0 }
+.me-hi h2 { font-size: 34px; line-height: 1; margin: 4px 0 0; font-weight: 400; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.avatar { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; overflow: hidden; background: var(--paper); color: var(--sage); border: 1px solid var(--sage); flex: none }
+.avatar.lg { width: 62px; height: 62px }
+.avatar.xl { width: 128px; height: 128px }
+.avatar img { width: 100%; height: 100%; object-fit: cover }
+.avatar svg { width: 70%; height: 70% }
+.avatar b { font: 400 26px var(--serif); letter-spacing: .02em }
+.avatar.xl b { font-size: 54px }
+.now { display: flex; align-items: center; gap: 14px; width: 100%; text-align: left; padding: 14px 0; border: 0; border-top: 1px solid var(--rule); border-bottom: 1px solid var(--line); background: none; cursor: pointer; color: inherit }
+.now-pic { width: 46px; height: 64px; flex: none }
+.now-t { flex: 1; min-width: 0; display: grid; gap: 3px }
+.now-t b { font: 400 22px/1.1 var(--serif) }
+.now-t small { font: 400 13px var(--text); color: var(--mute) }
+.now-k { display: flex; align-items: center; gap: 8px; font: 500 10.5px var(--sans); text-transform: uppercase; letter-spacing: .07em; color: var(--sage) }
+.eq { display: inline-flex; align-items: flex-end; gap: 2px; height: 10px }
+.eq i { width: 2px; height: 100%; background: var(--sage); border-radius: 1px; transform-origin: bottom; animation: mc-eq 1.6s ease-in-out infinite }
+.eq i:nth-child(2) { animation-delay: -.5s } .eq i:nth-child(3) { animation-delay: -1s }
+@keyframes mc-eq { 0%, 100% { transform: scaleY(.3) } 50% { transform: scaleY(1) } }
+.style-card { padding: 18px 0 4px; text-align: left }
+.style-card h3 { font-size: 30px; line-height: 1.05; margin: 8px 0 8px; font-weight: 400 }
+.style-card p { font: 400 15.5px/1.55 var(--text); margin: 0 }
+.style-card .writing { display: block; text-align: left; margin-top: 8px; font-size: 13px }
+.upnext .up-row { padding: 2px 0 }
+
+/* profile sheet */
+.pf-av { display: grid; place-items: center; margin: 8px 0 14px }
+.form-acts.center { justify-content: center }
+.pf-h { text-align: center; margin: 22px 0 10px }
+.pf-icons { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; margin-bottom: 18px }
+.pf-icons button { aspect-ratio: 1; border-radius: 50%; border: 1px solid var(--line2); background: var(--paper); color: var(--sage); display: grid; place-items: center; cursor: pointer; transition: background-color .35s, color .35s, border-color .35s }
+.pf-icons button svg { width: 66%; height: 66% }
+.pf-icons button.on { background: var(--sage); color: var(--cream); border-color: var(--sage) }
+@media (prefers-reduced-motion: reduce) { .eq i, .writing { animation: none } }
+.profile-form > * { grid-column: 1 / -1 }
+.profile-form .form-acts { display: flex; gap: 8px; flex-wrap: wrap }
+.profile-form #pfSave { width: 100%; margin-top: 6px }
