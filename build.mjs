@@ -12,6 +12,12 @@ if (existsSync('dist/home.jpg')) {
   const f = 'dist/index.html'
   writeFileSync(f, readFileSync(f, 'utf8').replace('<script type="module"', `<script>window.MC_HOME_URL='/home.jpg?v=${V}'</script>\n<script type="module"`))
 }
+// Cellar photos used behind green header panels (kept out of git, uploaded with the site).
+const scenes = ['cellar.jpg', 'cellar2.jpg'].filter(f => existsSync('dist/' + f)).map(f => `/${f}?v=${V}`)
+if (scenes.length) {
+  const f = 'dist/index.html'
+  writeFileSync(f, readFileSync(f, 'utf8').replace('<script type="module"', `<script>window.MC_SCENES=${JSON.stringify(scenes)}</script>\n<script type="module"`))
+}
 if (existsSync('dist/welcome.jpg')) {
   const f = 'dist/index.html'
   writeFileSync(f, readFileSync(f, 'utf8').replace('<script type="module"', `<script>window.MC_HERO_URL='/welcome.jpg?v=${V}'</script>\n<script type="module"`))

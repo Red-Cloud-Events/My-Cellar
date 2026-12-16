@@ -19,7 +19,13 @@ export const photoLinks = w => [
 
 // Drawn vineyard used behind sage hero panels (colours come from CSS).
 let sceneN = 0
-export function scene() {
+export function scene(key = '') {
+  // Cellar photos replace the drawn vineyard when the site has them. The same wine always gets the same photo.
+  const pics = window.MC_SCENES || []
+  if (pics.length) {
+    const i = [...String(key)].reduce((a, c) => a + c.charCodeAt(0), 0) % pics.length
+    return `<div class="scene photo" style="background-image:url('${pics[i]}')" aria-hidden="true"></div>`
+  }
   const id = 'sky' + (++sceneN)
   return `<svg class="scene" viewBox="0 0 330 400" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
   <defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="sk1"/><stop offset="1" class="sk2"/></linearGradient></defs>
@@ -77,7 +83,7 @@ export function nextView(doc, idx) {
     <div class="hero-bar on-band">${menuBtn}<h1 class="title-center">Drink next</h1><span class="hb-count">${i + 1} / ${list.length}</span></div>
     <div class="carousel" id="car">${list.map(({ w }) => `
       <div class="slide" data-open="${esc(w.id)}">
-        <div class="slide-band band">${scene()}<div class="slide-bottle">${thumb(w, 'big')}</div></div>
+        <div class="slide-band band">${scene(w.id)}<div class="slide-bottle">${thumb(w, 'big')}</div></div>
         <div class="slide-info"><div class="eyebrow">${esc([w.region, w.vintage].filter(Boolean).join(' · '))}</div>
           <h2 class="serif">${esc(w.name)}</h2>
           <div class="sl-meta">${esc(w.producer || '')}${w.qty > 1 ? ` · ${w.qty} bottles` : ''}</div>
@@ -363,7 +369,7 @@ export function detailView(w, doc) {
   ].filter(f => f[1])
   return `<div class="detail">
     <div class="d-top"><button class="icon-btn" data-close aria-label="Back">${I.back}</button><button class="icon-btn" data-edit="${esc(w.id)}" aria-label="Edit wine">${I.edit}</button></div>
-    <div class="d-hero band">${scene()}
+    <div class="d-hero band">${scene(w.id)}
       <div class="d-bottle">${thumb(w, 'huge')}</div>
     </div>
     <div class="d-head">

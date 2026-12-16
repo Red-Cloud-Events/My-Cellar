@@ -447,3 +447,5 @@ label.filled input, label.filled select { background: #eef0e4 }
 .bcirc { display: flex; align-items: center; justify-content: center; border-radius: 50%; background: var(--cream); box-shadow: 0 14px 30px rgba(0,0,0,.22) }
 .bcirc.huge { width: 230px; height: 230px } .bcirc.big { width: 210px; height: 210px }
 .d-bottle .bcirc .bottle-svg { height: 170px; filter: none } .slide-bottle .bcirc .bottle-svg { height: 150px; filter: none }
+.scene.photo { background: #2a1c12 center 40% / cover no-repeat }
+.scene.photo::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(30,20,12,.45), rgba(30,20,12,.25) 45%, rgba(30,20,12,.6)) }
