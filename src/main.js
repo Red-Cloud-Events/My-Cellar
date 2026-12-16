@@ -57,10 +57,13 @@ onChange(() => {
 const HERO_KEY = 'mc-hero'
 function welcomePic() { try { return localStorage.getItem(HERO_KEY) || window.MC_SEED?.hero || window.MC_HERO_URL || '' } catch { return '' } }
 
+// Name shown until the person sets their own in Profile.
+const DEFAULT_NAME = 'Nick'
+
 // Opening screen when sign-in is off: the welcome picture and one button.
 function welcomeView() {
   const hero = welcomePic()
-  const name = (S.doc.me?.name || '').trim()
+  const name = (S.doc.me?.name || '').trim() || DEFAULT_NAME
   app.innerHTML = `<main class="auth welcome cover">
     ${hero ? `<img class="cover-pic" src="${esc(hero)}" alt="">` : scene()}
     <div class="cover-in">
@@ -717,6 +720,7 @@ async function start() {
     clearLocal(); setOwner(user.id)
     if (DEMO && window.MC_SEED?.doc) S.doc = JSON.parse(JSON.stringify(window.MC_SEED.doc))
   }
+  if (!S.doc.me?.name) S.doc.me = { ...(S.doc.me || {}), name: DEFAULT_NAME }
   render()
   window.scrollTo(0, 0)
   await pull()
