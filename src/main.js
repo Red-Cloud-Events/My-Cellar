@@ -53,7 +53,17 @@ onChange(() => {
 
 // ---------- welcome picture (kept on this device only, never uploaded) ----------
 const HERO_KEY = 'mc-hero'
-function welcomePic() { try { return localStorage.getItem(HERO_KEY) || window.MC_SEED?.hero || '' } catch { return '' } }
+function welcomePic() { try { return localStorage.getItem(HERO_KEY) || window.MC_SEED?.hero || window.MC_HERO_URL || '' } catch { return '' } }
+
+// Opening screen when sign-in is off: the welcome picture and one button.
+function welcomeView() {
+  const hero = welcomePic()
+  app.innerHTML = `<main class="auth welcome">
+    ${hero ? `<div class="auth-band photo"><img class="hero-pic" src="${esc(hero)}" alt="">` : `<div class="auth-band band">${scene()}`}
+      <div class="lockup"><span>My</span><b>Cellar</b></div>
+    </div>
+    <button class="btn enter" data-act="enter">Enter the cellar</button></main>`
+}
 
 // ---------- auth screens ----------
 function authView(mode = 'login', msg = '') {
@@ -392,7 +402,7 @@ function exportBackup() {
 // ----- import -----
 function importSheet() {
   const el = openSheet(`<div class="form"><div class="t-top"><button class="icon-btn" data-close aria-label="Close">${I.close}</button><div class="serif t-title">Import your old cellar</div></div>
-    <p class="full p">Pick the <b>wine-cellar-handover.zip</b> file (or the files inside it: <i>cellar3.json</i>, <i>ratings3.json</i>, <i>index.html</i> and the label photos). Everything goes to your private account.</p>
+    <p class="full p">Pick the <b>wine-cellar-handover.zip</b> file (or the files inside it: <i>cellar3.json</i>, <i>ratings3.json</i>, <i>index.html</i> and the label photos). ${window.MC_NOLOGIN ? 'Everything is saved on this device.' : 'Everything goes to your private account.'}</p>
     <label class="drop full" id="drop">${I.upload}<b>Choose the zip or files</b><small>or drop them here</small><input type="file" id="impFiles" multiple accept=".zip,.json,.html,image/*" hidden></label>
     <div class="full imp-msg" id="impMsg"></div></div>`, 'form-sheet')
   const run = async files => {
@@ -401,7 +411,8 @@ function importSheet() {
     try {
       const { doc, summary } = await importHandover([...files], t => { msg.textContent = t })
       S.doc = doc; commit()
-      msg.innerHTML = `<div class="ok">${I.check}<div><b>Imported</b><small>${summary.wines} wines · ${summary.inStock} in stock · ${summary.drunk} bottles drunk · ${summary.scores} scores · ${summary.photos} label photos · ${summary.know} wine notes</small></div></div>`
+      msg.innerHTML = `<div class="ok">${I.check}<div><b>Imported</b><small>${summary.wines} wines · ${summary.inStock} in stock · ${summary.drunk} bottles drunk · ${summary.scores} scores · ${summary.photos} label photos · ${summary.know} wine notes</small></div></div>
+        <button class="btn wide" data-act="seecellar" style="margin-top:14px">Open my cellar</button>`
       ui.tab = 'next'; ui.nextIdx = 0; render()
     } catch (e) { msg.innerHTML = `<span class="bad">${esc(e.message || e)}</span>` }
   }
@@ -446,6 +457,8 @@ document.addEventListener('click', e => {
   if (act === 'filters') return filtersSheet()
   if (act === 'settings') return settingsSheet()
   if (act === 'menu') return menuSheet()
+  if (act === 'enter') return start()
+  if (act === 'seecellar') { closeAll(); ui.tab = 'next'; render(); window.scrollTo(0, 0); return }
   if (act === 'heroclear') { try { localStorage.removeItem(HERO_KEY) } catch { } closeAll(); return toast('Back to the vineyard ✓') }
   if (act === 'import') return importSheet()
   if (act === 'export') return exportBackup()
@@ -485,7 +498,7 @@ async function start() {
 
 ;(async function boot() {
   if (DEMO) {
-    if (window.MC_NOLOGIN) { user = { id: 'demo', email: 'Sign-in is off' }; return start() }
+    if (window.MC_NOLOGIN) { user = { id: 'demo', email: 'Sign-in is off' }; return welcomeView() }
     let em = null; try { em = localStorage.getItem('mc-demo-user') } catch { }
     if (em) { user = { id: 'demo', email: em }; start() } else authView()
     return

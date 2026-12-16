@@ -1,6 +1,6 @@
 // Bundles the app into dist/ for Netlify.
 import { build } from 'esbuild'
-import { cpSync, readFileSync, writeFileSync, rmSync, mkdirSync } from 'node:fs'
+import { cpSync, readFileSync, writeFileSync, rmSync, mkdirSync, existsSync } from 'node:fs'
 
 const V = Date.now().toString(36)
 rmSync('dist', { recursive: true, force: true })
@@ -8,6 +8,10 @@ mkdirSync('dist', { recursive: true })
 cpSync('public', 'dist', { recursive: true })
 for (const f of ['dist/index.html', 'dist/sw.js']) writeFileSync(f, readFileSync(f, 'utf8').replaceAll('__V__', V))
 // MC_NOLOGIN=1 builds a version with sign-in switched off: everything is kept in the browser only.
+if (existsSync('dist/welcome.jpg')) {
+  const f = 'dist/index.html'
+  writeFileSync(f, readFileSync(f, 'utf8').replace('<script type="module"', `<script>window.MC_HERO_URL='/welcome.jpg?v=${V}'</script>\n<script type="module"`))
+}
 if (process.env.MC_NOLOGIN === '1') {
   const f = 'dist/index.html'
   writeFileSync(f, readFileSync(f, 'utf8').replace('<script type="module"', '<script>window.MC_DEMO=true;window.MC_NOLOGIN=true</script>\n<script type="module"'))

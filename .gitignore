@@ -4,4 +4,6 @@ dist-preview/
 seed*.json
 .netlify/
 handover/
+# Welcome picture: deployed to the site but kept out of the public repo
+public/welcome.jpg
 *.zip
