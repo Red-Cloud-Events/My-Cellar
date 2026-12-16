@@ -748,12 +748,27 @@ document.addEventListener('change', async e => {
 })
 
 // ---------- start ----------
+// Sign-in off: if this phone's cellar is empty, load the saved cellar once (public/seed.json, never in git)
+async function reseed() {
+  try {
+    if (localStorage.getItem('mc-seeded')) return
+    const r = await fetch('/seed.json', { cache: 'no-store' }); if (!r.ok) return
+    const seed = await r.json(); if (!seed?.doc?.wines?.length) return
+    window.MC_SEED = seed
+    Object.entries(seed.labels || {}).forEach(([id, d]) => { try { localStorage.setItem('mc-label-' + id, d) } catch { } })
+    S.doc = { ...JSON.parse(JSON.stringify(seed.doc)), me: S.doc.me }
+    S.doc.wines.forEach(w => { w.u = Date.now() })
+    localStorage.setItem('mc-seeded', '1'); commit()
+  } catch { }
+}
+
 async function start() {
   setOwner(user.id)
   if (!loadLocal(user.id)) {
     clearLocal(); setOwner(user.id)
     if (DEMO && window.MC_SEED?.doc) S.doc = JSON.parse(JSON.stringify(window.MC_SEED.doc))
   }
+  if (DEMO && !S.doc.wines?.length) await reseed()
   if (!S.doc.me?.name) S.doc.me = { ...(S.doc.me || {}), name: DEFAULT_NAME }
   render()
   window.scrollTo(0, 0)
