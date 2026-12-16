@@ -781,3 +781,70 @@ svg:has(.rg.on) .rg:not(.on) { opacity: .4 }
   .grow { transform: none !important }
   .eq i, .writing { animation: none !important }
 }
+
+/* ---------- Tasting: sommelier details ---------- */
+.opt-h { font: 600 10.5px var(--sans); letter-spacing: .12em; text-transform: uppercase; color: var(--sage); margin: 20px 0 8px }
+.opt-h .muted { font-weight: 400; letter-spacing: .04em; text-transform: none; color: var(--mute); margin-left: 6px; font-size: 12px }
+.opts { display: flex; gap: 6px; flex-wrap: wrap }
+.opts button { flex: 1 1 auto; border: 1px solid var(--line2); background: none; border-radius: 999px; padding: 9px 12px; font: 500 12px var(--sans); color: var(--ink); cursor: pointer; transition: background-color var(--t-state) var(--ease-silk), color var(--t-state) var(--ease-silk), border-color var(--t-state) }
+.opts button.on { background: var(--sage); border-color: var(--sage); color: var(--cream) }
+.hue-name { text-align: center; font-size: 24px; margin: -6px 0 4px; text-transform: capitalize }
+.aro-g { margin: 4px 0 6px }
+.aro-gh { display: block; font: italic 400 15px var(--text); color: var(--mute); margin: 10px 0 0 }
+.aro-g .chips.wrap { padding: 6px 0 2px }
+.pal-h { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px }
+.pal-h b { font: 600 11px var(--sans); letter-spacing: .1em; text-transform: uppercase }
+.pal-h em { font: italic 400 19px var(--serif); color: var(--sage); display: inline-block }
+.pal-h em.tick { animation: mc-tick 260ms var(--ease-silk) }
+@keyframes mc-tick { from { opacity: .2; transform: translateY(3px) } }
+.pal .pal-l { margin-top: 6px }
+.t-line { display: block; color: var(--ink) !important; }
+.t-line::first-letter { text-transform: uppercase }
+.t-ready { display: inline-block; margin-top: 4px; font: 600 10.5px var(--sans) !important; letter-spacing: .1em; text-transform: uppercase; color: var(--sage) !important }
+
+/* ---------- Home hero: welcome + profile corner ---------- */
+.hero-av { background: none; border: 0; padding: 0; cursor: pointer; border-radius: 50% }
+.avatar.sm { width: 36px; height: 36px; border-color: rgba(245, 245, 238, .7); background: rgba(245, 245, 238, .12); color: var(--cream) }
+.avatar.sm b { font: 500 13px var(--sans); letter-spacing: .04em }
+.avatar.sm svg { width: 24px }
+.hero-hi { display: block; margin: -14px auto 26px; background: none; border: 0; color: inherit; cursor: pointer; font: 400 11.5px var(--mono); letter-spacing: .18em; text-transform: uppercase; opacity: .9; text-shadow: 0 1px 14px rgba(0, 0, 0, .4) }
+.hero-hi b { font-weight: 600; letter-spacing: .14em }
+.home-hero .hero-hi { animation: mc-up 700ms var(--ease-silk) 120ms both }
+
+/* ---------- Home: Drink next ---------- */
+.dn { margin: 8px 0 26px }
+.dn-seg { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; flex-wrap: nowrap }
+.dn-seg button { padding: 8px 2px 7px; font-size: 10.5px; letter-spacing: .05em; line-height: 1.15; display: grid; justify-items: center; gap: 2px; white-space: nowrap }
+.dn-seg button small { font: 400 10px var(--mono); opacity: .6 }
+.dn-body { margin-top: 6px }
+.dn-body.dn-swap > * { animation: mc-up 480ms var(--ease-silk) both }
+.dn-body.dn-swap > * + * { animation-delay: 60ms }
+.dn-feat { border: 1px solid var(--line2); border-radius: 18px; padding: 16px 16px 14px; background: var(--cream) }
+.dn-top { display: flex; gap: 14px; align-items: center; width: 100%; text-align: left; background: none; border: 0; padding: 0; color: inherit; cursor: pointer }
+.dn-pic { width: 64px; height: 92px; flex: none; border-radius: 10px }
+.dn-t { display: grid; gap: 3px; min-width: 0 }
+.dn-t b { font-size: 24px; font-weight: 400; line-height: 1.05 }
+.dn-t small { color: var(--mute); font-size: 13px }
+.dn-why { font: italic 400 15px var(--text); color: var(--sage); margin-top: 2px }
+.dn-tl { margin: 22px 2px 16px; position: relative }
+.dn-track { position: relative; height: 10px; border-radius: 5px; background: var(--paper) }
+.dn-track i { position: absolute; top: 0; bottom: 0; border-radius: 5px }
+.dn-win { background: rgba(67, 74, 56, .25) }
+.dn-pk { background: var(--sage) }
+.dn-now { left: var(--now); width: 1.5px; top: -8px !important; bottom: -8px !important; background: var(--accent); border-radius: 1px }
+.dn-now b { position: absolute; bottom: calc(100% + 4px); left: 50%; transform: translateX(-50%); white-space: nowrap; font: 600 9.5px var(--sans); letter-spacing: .1em; text-transform: uppercase; color: var(--accent) }
+.dn-ticks { position: relative; height: 16px; margin-top: 6px }
+.dn-ticks span { position: absolute; transform: translateX(-50%); font: 400 10.5px var(--mono); color: var(--mute) }
+.dn-legend { display: flex; justify-content: space-between; border-top: 1px solid var(--line2); margin-top: 8px; padding-top: 10px; font: 500 10.5px var(--sans); letter-spacing: .06em; text-transform: uppercase; color: var(--mute) }
+.dn-legend b { display: block; font: 400 20px var(--serif); letter-spacing: 0; color: var(--ink); margin-top: 2px }
+.dn-legend span:nth-child(2) { text-align: center } .dn-legend span:last-child { text-align: right }
+.dn-tl .dn-win, .dn-tl .dn-pk { transform-origin: left; animation: mc-grow 900ms var(--ease-silk) both }
+.dn-tl .dn-pk { animation-delay: 140ms }
+@keyframes mc-grow { from { transform: scaleX(0) } }
+.dn-more { margin-top: 10px }
+.dn-empty { font: italic 400 16px var(--text); color: var(--mute); padding: 18px 4px }
+@media (prefers-reduced-motion: reduce) { .dn-tl .dn-win, .dn-tl .dn-pk, .pal-h em.tick, .home-hero .hero-hi { animation: none } }
+.t-ready { display: block !important; margin-top: 6px }
+.dn-tl.l .dn-now b { left: -1px; transform: none }
+.dn-tl.r .dn-now b { left: auto; right: -1px; transform: none }
+.dn-tl { margin-top: 30px }

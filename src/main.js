@@ -8,7 +8,7 @@ import { importHandover } from './importer.js'
 import { aiFill, aiKey, AI_KEY, aiDeepen, aiStyle, aiVintages } from './lookup.js'
 import { mountRegionMap } from './regionmap.js'
 import { reveal, countUp, pills, flipCapture, flipPlay, barCapture, barPlay, zoomSvg, scrollChrome, softImages, swipeToClose, reduced } from './motion.js'
-import { TYPES, BODIES, esc, uid, today, scoreWord, fmtScore, aromasFor, huesFor, bodyOf, inStock } from './wine.js'
+import { TYPES, BODIES, esc, uid, today, scoreWord, fmtScore, aromasFor, aromaGroups, huesFor, hueAt, DEPTH, NOSE_INT, DEVELOP, TANNIN_FEEL, READY, PALATE, palWord, bodyOf, inStock } from './wine.js'
 import { I } from './icons.js'
 
 const $ = s => document.querySelector(s)
@@ -309,38 +309,49 @@ function wireScore(el, w) {
 }
 
 // ----- tasting session -----
+// Follows the order a sommelier tastes in: appearance, nose, palate, conclusion.
 function tastingSession(id) {
   const w = W(id); if (!w) return
-  const hues = huesFor(w.type), aromas = aromasFor(w.type)
-  const st = { step: 1, hue: hues[1][0], hueC: hues[1][1], aromas: new Set(), tannin: 50, acidity: 50, body: { Light: 25, Medium: 50, Full: 80 }[bodyOf(w)], finish: 50, score: w.rating || 0, notes: '', d: today() }
-  const red = w.type === 'Red'
-  const sliders = [
-    ...(red ? [['tannin', 'Smooth', 'Tannins', 'Grippy']] : []),
-    ['acidity', 'Flat', 'Acidity', 'Crisp'], ['body', 'Light', 'Body', 'Full'], ['finish', 'Short', 'Finish', 'Long'],
-  ]
-  const STEPS = ['Appearance', 'Aroma', 'Palate', 'Verdict']
+  const hues = huesFor(w.type), groups = aromaGroups(w.type), known = aromasFor(w.type)
+  const red = ['Red', 'Orange', 'Fortified'].includes(w.type) || (w.type === 'Dessert' && /port|banyuls|maury|recioto/i.test(w.name + w.region))
+  const fizz = w.type === 'Sparkling'
+  const sweetDefault = w.type === 'Dessert' ? 85 : w.type === 'Fortified' ? 70 : 25
+  const st = { step: 1, hue: hues[1][0], hueC: hues[1][1], depth: 'Medium', nose: 'Medium', dev: 'Youthful', aromas: new Set(),
+    sweet: sweetDefault, acidity: 50, tannin: 50, feel: '', alcohol: 50, body: { Light: 20, Medium: 50, Full: 85 }[bodyOf(w)], mousse: 40, finish: 50,
+    ready: '', score: w.rating || 0, notes: '', d: today() }
+  const pals = ['sweet', 'acidity', ...(red ? ['tannin'] : []), 'alcohol', 'body', ...(fizz ? ['mousse'] : []), 'finish']
+  const STEPS = ['Appearance', 'Nose', 'Palate', 'Conclusion']
+  const opts = (key, list, label) => `<div class="opt-h">${label}</div><div class="opts" data-optk="${key}">${list.map(o => `<button data-opt="${esc(o)}" class="${st[key] === o ? 'on' : ''}">${esc(o)}</button>`).join('')}</div>`
   const html = () => `<div class="taste">
     <div class="t-top"><button class="icon-btn" data-close aria-label="Close">${I.close}</button>
       <div class="t-step"><div class="kicker gold">Step ${st.step} of 4</div><div class="serif t-title">${STEPS[st.step - 1]}</div></div></div>
     <div class="prog"><i style="width:${st.step * 25}%"></i></div>
     <div class="t-wine">${esc(w.name)}${w.vintage ? ' ' + w.vintage : ''}<small>${esc(w.producer || '')}</small></div>
-    ${st.step === 1 ? `<div class="kicker center gold">Appearance &amp; hue</div>
-      <div class="hue-row"><span>${esc(hues[0][0])}</span><div class="hue" style="--h:${st.hueC}"></div><span>${esc(hues[hues.length - 1][0])}</span></div>
+    ${st.step === 1 ? `<div class="hue-row"><span>${esc(hues[0][0])}</span><div class="hue" style="--h:${hueAt(st.hueC, st.depth)}"></div><span>${esc(hues[hues.length - 1][0])}</span></div>
+      <div class="hue-name serif">${esc(st.depth)} ${esc(st.hue.toLowerCase())}</div>
+      ${opts('depth', DEPTH.map(d => d[0]), 'Intensity')}
+      <div class="opt-h">Colour</div>
       <div class="swatches">${hues.map(([n, c]) => `<button data-hue="${esc(n)}" data-c="${c}" class="${st.hue === n ? 'on' : ''}" style="--h:${c}"><i></i>${esc(n)}</button>`).join('')}</div>
-      <p class="hint">Tilt the glass and look at the colour at the core and the rim…</p>` : ''}
-    ${st.step === 2 ? `<div class="kicker gold">Aroma profile <span class="muted">Select all that apply</span></div>
-      <div class="chips wrap" id="aro">${aromas.map(a => `<button data-aroma="${esc(a)}" class="${st.aromas.has(a) ? 'on' : ''}">${esc(a)}</button>`).join('')}
-      ${[...st.aromas].filter(a => !aromas.includes(a)).map(a => `<button data-aroma="${esc(a)}" class="on">${esc(a)}</button>`).join('')}</div>
-      <form id="aroAdd" class="inline-add"><input name="a" placeholder="Add your own (e.g. fennel)" maxlength="30"><button class="btn ghost small">Add</button></form>` : ''}
-    ${st.step === 3 ? `<div class="kicker gold">Palate &amp; structure</div>${sliders.map(([k, a, m, b]) => `<div class="pal">
-      <div class="pal-l"><span>${a}</span><b>${m}</b><span>${b}</span></div>
-      <input type="range" class="rng gold" min="0" max="100" value="${st[k]}" data-pal="${k}" style="--p:${st[k]}%"></div>`).join('')}` : ''}
+      <p class="hint">Tilt the glass over something white. Judge the depth at the core and the colour at the rim: a wider, paler rim suggests age.</p>` : ''}
+    ${st.step === 2 ? `${opts('nose', NOSE_INT, 'Intensity')}${opts('dev', DEVELOP, 'Development')}
+      <div class="opt-h">Aromas <span class="muted">select all you find</span></div>
+      <div class="aro-groups" id="aro">${groups.map(([g, list]) => `<div class="aro-g"><span class="aro-gh">${esc(g)}</span><div class="chips wrap">${list.map(a => `<button data-aroma="${esc(a)}" class="${st.aromas.has(a) ? 'on' : ''}">${esc(a)}</button>`).join('')}</div></div>`).join('')}
+      ${[...st.aromas].filter(a => !known.includes(a)).length ? `<div class="aro-g"><span class="aro-gh">Your own</span><div class="chips wrap">${[...st.aromas].filter(a => !known.includes(a)).map(a => `<button data-aroma="${esc(a)}" class="on">${esc(a)}</button>`).join('')}</div></div>` : ''}</div>
+      <form id="aroAdd" class="inline-add"><input name="a" placeholder="Add your own (e.g. fennel)" maxlength="30"><button class="btn ghost small">Add</button></form>
+      <p class="hint">Swirl, then take short sniffs. Fruit comes first; oak and age sit underneath.</p>` : ''}
+    ${st.step === 3 ? `${pals.map(k => `<div class="pal">
+      <div class="pal-h"><b>${PALATE[k].name}</b><em id="pw-${k}">${palWord(k, st[k])}</em></div>
+      <input type="range" class="rng gold" min="0" max="100" value="${st[k]}" data-pal="${k}" style="--p:${st[k]}%" aria-label="${PALATE[k].name}">
+      <div class="pal-l"><span>${PALATE[k].ends[0]}</span><span>${PALATE[k].ends[1]}</span></div></div>`).join('')}
+      ${red ? opts('feel', TANNIN_FEEL, 'Tannin texture') : ''}
+      <p class="hint">Take a generous sip and let it coat your mouth. Acidity makes you salivate; tannin dries the gums.</p>` : ''}
     ${st.step === 4 ? `<div class="kicker gold center">Your score</div>
       <div class="score-big center"><b id="tsN">${fmtScore(st.score)}</b><span id="tsW">${scoreWord(st.score)}</span></div>
       <input type="range" class="rng" id="tsR" min="0" max="10" step="0.5" value="${st.score}" style="--p:${st.score * 10}%" aria-label="Score from 0 to 10">
       <div class="rng-l"><span>0</span><span>5</span><span>10</span></div>
+      ${opts('ready', READY, 'Readiness')}
       <div class="kicker gold" style="margin-top:22px">Personal impressions</div>
-      <textarea id="tsNotes" class="cream-in" rows="4" placeholder="Write your notes here…">${esc(st.notes)}</textarea>
+      <textarea id="tsNotes" class="cream-in" rows="4" placeholder="Balance, length, what it reminded you of…">${esc(st.notes)}</textarea>
       <label class="date-l">Date opened<input type="date" id="tsD" value="${st.d}" max="${today()}"></label>
       ${inStock(w) ? `<p class="hint">${w.qty > 1 ? `${w.qty - 1} bottle${w.qty > 2 ? 's' : ''} will stay in your cellar.` : 'This is your last bottle: it moves to Tasted.'}</p>` : ''}` : ''}
     <div class="t-nav">${st.step > 1 ? '<button class="btn ghost" data-tstep="-1">Back</button>' : '<span></span>'}
@@ -353,12 +364,20 @@ function tastingSession(id) {
     if (dir && body) { body.querySelectorAll(':scope > :not(.t-top):not(.prog)').forEach(x => x.classList.add(dir > 0 ? 'taste-step-in' : 'taste-step-back')) }
     const hue = si.querySelector('.hue'); if (hue && oldHue) { const nh = hue.style.getPropertyValue('--h'); hue.style.setProperty('--h', oldHue); requestAnimationFrame(() => requestAnimationFrame(() => hue.style.setProperty('--h', nh))) }
   }
+  const keepNotes = () => { if (st.step === 4) st.notes = el.querySelector('#tsNotes')?.value ?? st.notes }
   el.addEventListener('click', e => {
     const t = e.target
     const h = t.closest('[data-hue]'); if (h) { const old = el.querySelector('.hue')?.style.getPropertyValue('--h'); st.hue = h.dataset.hue; st.hueC = h.dataset.c; redraw(0, old); return }
+    const o = t.closest('[data-opt]'); if (o) {
+      const k = o.parentElement.dataset.optk; keepNotes()
+      st[k] = st[k] === o.dataset.opt && (k === 'feel' || k === 'ready') ? '' : o.dataset.opt
+      if (k === 'depth') { const old = el.querySelector('.hue')?.style.getPropertyValue('--h'); redraw(0, old) }
+      else { o.parentElement.querySelectorAll('button').forEach(b => b.classList.toggle('on', st[k] === b.dataset.opt)) }
+      return
+    }
     const a = t.closest('[data-aroma]'); if (a) { const v = a.dataset.aroma; st.aromas.has(v) ? st.aromas.delete(v) : st.aromas.add(v); a.classList.toggle('on'); return }
     const s = t.closest('[data-tstep]'); if (s) {
-      if (st.step === 4) { st.notes = el.querySelector('#tsNotes')?.value || st.notes }
+      keepNotes()
       const v = +s.dataset.tstep, was = st.step; st.step = v === 4 ? 4 : Math.min(4, Math.max(1, st.step + v)); redraw(Math.sign(st.step - was)); return
     }
     if (t.closest('[data-tsave]')) {
@@ -367,7 +386,10 @@ function tastingSession(id) {
       if (inStock(w)) w.qty -= 1
       w.consumed = (w.consumed || 0) + 1
       if (!w.lastDrunk || st.d >= w.lastDrunk) w.lastDrunk = st.d
-      w.tastings = [...(w.tastings || []), { d: st.d, hue: st.hue, aromas: [...st.aromas], tannin: red ? st.tannin : undefined, acidity: st.acidity, body: st.body, finish: st.finish, score: st.score, notes: st.notes }]
+      w.openedAt = Date.now()
+      w.tastings = [...(w.tastings || []), { d: st.d, hue: st.hue, depth: st.depth, nose: st.nose, dev: st.dev, aromas: [...st.aromas],
+        sweet: st.sweet, acidity: st.acidity, tannin: red ? st.tannin : undefined, feel: red && st.feel ? st.feel : undefined, alcohol: st.alcohol,
+        body: st.body, mousse: fizz ? st.mousse : undefined, finish: st.finish, ready: st.ready || undefined, score: st.score, notes: st.notes, v: 2 }]
       if (st.score > 0) w.rating = st.score
       if (st.notes) w.notes = st.notes
       w.u = Date.now()
@@ -379,7 +401,7 @@ function tastingSession(id) {
   })
   el.addEventListener('input', e => {
     const t = e.target
-    if (t.dataset.pal) { st[t.dataset.pal] = +t.value; t.style.setProperty('--p', t.value + '%') }
+    if (t.dataset.pal) { const k = t.dataset.pal; st[k] = +t.value; t.style.setProperty('--p', t.value + '%'); const wd = el.querySelector('#pw-' + k), nw = palWord(k, st[k]); if (wd.textContent !== nw) { wd.textContent = nw; wd.classList.remove('tick'); void wd.offsetWidth; wd.classList.add('tick') } }
     if (t.id === 'tsR') { st.score = +t.value; t.style.setProperty('--p', st.score * 10 + '%'); el.querySelector('#tsN').textContent = fmtScore(st.score); el.querySelector('#tsW').textContent = scoreWord(st.score) }
   })
   el.addEventListener('submit', e => {
@@ -709,6 +731,7 @@ document.addEventListener('click', e => {
   }
   const open = t.closest('[data-open]'); if (open && !t.closest('.photo-btn')) return openDetail(open.dataset.open)
   const st = t.closest('#stSeg button'); if (st) { ui.status = st.dataset.k; ui.type = ''; return render() }
+  const dn = t.closest('#dnSeg button'); if (dn) { if (ui.dn === dn.dataset.dn) return; ui.dn = dn.dataset.dn; const y = window.scrollY; render(); window.scrollTo(0, y); const b = document.getElementById('dnBody'); if (b && !reduced()) b.classList.add('dn-swap'); return }
   const ts = t.closest('#tasteSeg button'); if (ts) { ui.taste = ts.dataset.k; return render() }
   const tc = t.closest('#typeChips button'); if (tc) { ui.type = tc.dataset.t; return render() }
   const act = t.closest('[data-act]')?.dataset.act

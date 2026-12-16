@@ -1,7 +1,7 @@
 // Screen templates. Each returns an HTML string.
 import {
   TCOL, TYPES, BODIES, OLD_WORLD, esc, flag, money, inStock, sum, avg, bodyOf, readiness, windowOf,
-  spanText, scoreWord, fmtScore, dots, MONTHS, fmtDate, bottleSvg,
+  spanText, scoreWord, fmtScore, dots, MONTHS, fmtDate, bottleSvg, tastingLine,
 } from './wine.js'
 import { REG, CEN, mapSvg, inMap } from './map.js'
 import { I } from './icons.js'
@@ -166,12 +166,9 @@ function plainStyle(W) {
 }
 function meBlock(doc, W, ui) {
   const me = doc.me || {}
-  const now = [...W].filter(w => w.lastDrunk).sort((a, b) => b.lastDrunk.localeCompare(a.lastDrunk))[0]
+  const now = [...W].filter(w => w.lastDrunk).sort((a, b) => b.lastDrunk.localeCompare(a.lastDrunk) || (b.openedAt || 0) - (a.openedAt || 0))[0]
   const st = me.style || plainStyle(W)
   return `<div class="me">
-    <div class="me-row"><button class="me-av" data-act="profile" aria-label="Edit profile">${avatar(me, 'lg')}</button>
-      <div class="me-hi"><span class="eyebrow">Welcome back</span><h2 class="serif">${esc(me.name || 'Add your name')}</h2></div>
-      <button class="link" data-act="profile">Edit</button></div>
     ${now ? `<button class="now" data-open="${esc(now.id)}"><span class="now-pic pic-box">${pic(now)}</span>
       <span class="now-t"><span class="now-k"><span class="eq"><i></i><i></i><i></i></span>Currently drinking</span>
       <b>${esc(now.name)}${now.vintage ? ' ' + now.vintage : ''}</b><small>${esc([now.producer, fmtDate(now.lastDrunk)].filter(Boolean).join(' · '))}</small></span>
@@ -185,15 +182,15 @@ export function homeView(doc, ui) {
   const W = doc.wines.filter(w => w.consumed > 0)
   const stockN = sum(doc.wines.filter(inStock), w => w.qty), bottles = sum(W, nbOf)
   const recent = [...W].sort((a, b) => (b.lastDrunk || '').localeCompare(a.lastDrunk || '')).slice(0, 12)
-  const up = nextOrder(doc.wines)[0]
   const { pts, beyond } = regionPoints(W)
   const all = [...pts, ...beyond]
   const key = all.some(p => p.k === ui.reg) ? ui.reg : ''
   const scored = W.filter(w => w.rating > 0).length
   const photo = window.MC_HOME_URL || window.MC_SEED?.homePic
   return `<section class="hero band home-hero${photo ? ' has-photo' : ''}">${photo ? `<img class="scene hero-photo" src="${esc(photo)}" alt="">` : scene()}
-    <div class="hero-bar">${menuBtn}<h1 class="title-center visually-hidden">Home</h1><span></span></div>
+    <div class="hero-bar">${menuBtn}<h1 class="title-center visually-hidden">Home</h1><button class="hero-av" data-act="profile" aria-label="Your profile">${avatar(doc.me || {}, 'sm')}</button></div>
     <div class="lockup one"><b>Decant</b></div>
+    <button class="hero-hi" data-act="profile">Welcome back, <b>${esc(doc.me?.name || 'friend')}</b></button>
     <div class="home-stats"><div><b>${stockN}</b><span>In stock</span></div><div><b>${bottles}</b><span>Consumed</span></div><div><b>${all.length}</b><span>Regions</span></div></div>
   </section>
   <section class="pad">
@@ -202,8 +199,7 @@ export function homeView(doc, ui) {
       <button class="hb" data-goto="cellar"><span class="hb-t">Cellar</span><small>${plural(stockN, 'bottle')} in stock</small><i>→</i></button>
       <button class="hb" data-goto="tasted"><span class="hb-t">Tasted</span><small>${plural(W.length, 'wine')} · ${scored} scored</small><i>→</i></button>
     </div>
-    ${up ? (() => { return `<button class="card upnext" data-open="${esc(up.w.id)}"><div class="card-h">Drink next</div>
-      <div class="up-row"><span class="lmain"><b>${esc(up.w.name)}${up.w.vintage ? ' ' + up.w.vintage : ''}</b><small>${esc(up.w.producer || '')}</small></span><i class="arrow">→</i></div></button>` })() : ''}
+    ${drinkNext(doc, ui)}
     ${recent.length ? `<div class="sec-row"><h2 class="sec">Recently</h2><button class="link" data-goto="tasted">See all</button></div>
     <div class="hscroll">${recent.map(w => `<button class="rcard" data-open="${esc(w.id)}">
       <span class="rthumb pic-box">${pic(w)}</span>
@@ -294,6 +290,74 @@ export function cellarView(doc, ui) {
   </section>`
 }
 
+
+// ---------- Drink next (Home) ----------
+// Four ways to choose tonight's bottle, each with its drinking window drawn on a timeline.
+export const DN = [['soon', 'Open soon'], ['peak', 'At its peak'], ['easy', 'Weeknight'], ['special', 'Special']]
+function dnLists(doc) {
+  const Y = new Date().getFullYear()
+  const rows = doc.wines.filter(inStock).map(w => { const r = readiness(w); return { w, r, pk: peakOf(r) } })
+  const ready = rows.filter(x => x.r.state !== 'young')
+  const prices = rows.map(x => +x.w.price).filter(p => p > 0).sort((a, b) => a - b)
+  const q = f => prices.length ? prices[Math.min(prices.length - 1, Math.floor(prices.length * f))] : 0
+  const lo = q(.5), hi = q(.75)
+  const fine = w => /grand cru|premier cru|1er cru|riserva|reserva|barolo|barbaresco|brunello|amarone|champagne/i.test([w.name, w.region].join(' '))
+  const urgency = (a, b) => a.r.to - b.r.to || a.r.from - b.r.from
+  return {
+    soon: [...rows].sort((a, b) => urgency(a, b)).filter((x, i) => x.r.to <= Y + 1 || i < 3),
+    peak: rows.filter(x => Y >= x.pk[0] && Y <= x.pk[1]).sort((a, b) => a.pk[1] - b.pk[1]),
+    easy: ready.filter(x => !fine(x.w) && (!(+x.w.price) || +x.w.price <= lo)).sort(urgency),
+    special: ready.filter(x => fine(x.w) || x.w.type === 'Sparkling' || (hi && +x.w.price >= hi)).sort((a, b) => (+b.w.price || 0) - (+a.w.price || 0) || urgency(a, b)),
+  }
+}
+function dnWhy(k, { w, r, pk }, cur) {
+  const Y = new Date().getFullYear(), p = w.price ? ' · ' + money(w.price, cur) : ''
+  if (r.state === 'past') return `Past its best since ${r.to}. Open it soon`
+  if (r.state === 'young') return `Resting. Ready from ${r.from}`
+  if (k === 'soon') return r.to <= Y ? `Its window closes this year` : r.to === Y + 1 ? `Its window closes next year` : `Best until ${r.to}`
+  if (k === 'peak') return `At its peak until ${pk[1]}`
+  if (k === 'easy') return `Ready and easy to open${p}`
+  if (k === 'special') return `Worth an occasion${p}`
+  return bestWindow(r)
+}
+// Big timeline for the chosen bottle: whole window, the peak inside it, and today.
+function dnTimeline({ r, pk }) {
+  const Y = new Date().getFullYear(), now = new Date()
+  const a = Math.min(r.from, Y) - 1, b = Math.max(r.to, Y) + 2, span = b - a
+  const x = y => ((y - a) / span * 100).toFixed(2)
+  const nowX = x(Y + now.getMonth() / 12)
+  const ticks = [[r.from, x(r.from)], [pk[0], x(pk[0])], [pk[1], x(pk[1] + 1)], [r.to, x(r.to + 1)]].filter((t, i, A) => A.findIndex(u => u[1] === t[1] || (i > 0 && Math.abs(u[1] - t[1]) < 9 && A.indexOf(u) < i)) === i)
+  const side = nowX < 22 ? 'l' : nowX > 78 ? 'r' : ''
+  const pos = r.state === 'young' ? 'Resting' : r.state === 'past' ? 'Past its best' : Y >= pk[0] && Y <= pk[1] ? 'At its peak' : Y < pk[0] ? 'Ready, still rising' : 'Ready, past its peak'
+  return `<div class="dn-tl ${side}" style="--now:${nowX}%">
+    <div class="dn-track"><i class="dn-win" style="left:${x(r.from)}%;width:${x(r.to + 1) - x(r.from)}%"></i><i class="dn-pk" style="left:${x(pk[0])}%;width:${x(pk[1] + 1) - x(pk[0])}%"></i><i class="dn-now"><b>Today · ${pos}</b></i></div>
+    <div class="dn-ticks">${ticks.map(([y, p]) => `<span style="left:${p}%">${y}</span>`).join('')}</div>
+    <div class="dn-legend"><span>Ready <b>${r.from}</b></span><span>Peak <b>${pk[0]}${pk[1] > pk[0] ? '–' + String(pk[1]).slice(2) : ''}</b></span><span>Until <b>${r.to}</b></span></div>
+  </div>`
+}
+export function drinkNext(doc, ui) {
+  const L = dnLists(doc), k = DN.some(d => d[0] === ui.dn) ? ui.dn : 'soon', list = L[k]
+  if (!doc.wines.some(inStock)) return ''
+  const Y = new Date().getFullYear()
+  const f = list[0], more = list.slice(1, 5)
+  return `<section class="dn">
+    <div class="sec-row"><h2 class="sec">Drink next</h2><button class="link" data-goto="cellar">Peak planner</button></div>
+    <div class="seg dn-seg" id="dnSeg">${DN.map(([v, l]) => `<button data-dn="${v}" class="${k === v ? 'on' : ''}">${l}<small>${L[v].length}</small></button>`).join('')}</div>
+    <div class="dn-body" id="dnBody">${f ? `<div class="dn-feat">
+      <button class="dn-top" data-open="${esc(f.w.id)}"><span class="dn-pic pic-box">${pic(f.w)}</span>
+        <span class="dn-t"><span class="eyebrow">${esc([f.w.region || f.w.country, f.w.vintage].filter(Boolean).join(' · '))}</span>
+        <b class="serif">${esc(f.w.name)}</b><small>${esc(f.w.producer || '')}${f.w.qty > 1 ? ` · ${f.w.qty} bottles` : ''}</small>
+        <span class="dn-why">${esc(dnWhy(k, f, doc.currency))}</span></span></button>
+      ${dnTimeline(f)}
+      <div class="row-btns"><button class="btn wide" data-taste="${esc(f.w.id)}">Open &amp; taste</button><button class="btn ghost" data-open="${esc(f.w.id)}">Details</button></div>
+    </div>
+    ${more.length ? `<div class="dn-more">${more.map(x => { const p = x.r.to < Y; return `<button class="pk-row" data-open="${esc(x.w.id)}">
+      <span class="pk-name"><b>${esc(x.w.name)}${x.w.vintage ? ' ' + x.w.vintage : ''}</b><small>${esc(k === 'soon' && x.r.state !== 'past' ? [x.w.producer, x.w.qty > 1 ? x.w.qty + ' bottles' : ''].filter(Boolean).join(' · ') : dnWhy(k, x, doc.currency))}</small></span>
+      <span class="pk-track">${p ? '<i class="pk-past">Past its best</i>' : `<i class="pk-win" style="left:${Math.max(0, (x.r.from - Y) * 10)}%;width:${Math.max(0, Math.min(100, (x.r.to + 1 - Y) * 10) - Math.max(0, (x.r.from - Y) * 10))}%"></i><i class="pk-top" style="left:${Math.max(0, (x.pk[0] - Y) * 10)}%;width:${Math.max(0, Math.min(100, (x.pk[1] + 1 - Y) * 10) - Math.max(0, (x.pk[0] - Y) * 10))}%"></i>`}<i class="pk-now" style="left:${new Date().getMonth() / 120 * 100}%"></i></span>
+      <span class="pk-when">${p ? 'Open now' : x.r.state === 'young' ? 'From ' + x.r.from : 'Until ' + x.r.to}</span></button>` }).join('')}</div>` : ''}`
+    : `<p class="dn-empty">${{ peak: 'No bottle is at its peak right now. Look at Open soon instead.', easy: 'Nothing easy-going is ready yet.', special: 'No special bottles are ready yet.', soon: 'Nothing needs opening.' }[k]}</p>`}</div>
+  </section>`
+}
 
 // ---------- Peak planner (Cellar) ----------
 // Each bottle in stock on a timeline: its drinking window, the stretch where it is at its best, and a line for now.
@@ -502,7 +566,8 @@ export function detailView(w, doc, writing = false) {
       <div class="card facts">${facts.map(([a, b]) => `<div><span>${a}</span><b>${esc(b)}</b></div>`).join('')}</div>
       ${(w.tastings || []).length ? `<div class="card"><div class="card-h">Your tastings</div>
         ${[...w.tastings].reverse().map(t => `<div class="trow"><div><b>${fmtDate(t.d)}</b>${t.score > 0 ? `<span class="lscore sm">${fmtScore(t.score)}</span>` : ''}</div>
-          <small>${esc([t.hue, ...(t.aromas || [])].filter(Boolean).join(' · '))}</small>
+          <small class="t-line">${esc(tastingLine(t))}</small>
+          ${t.aromas?.length ? `<small>${esc(t.aromas.join(', '))}</small>` : ''}${t.ready ? `<small class="t-ready">${esc(t.ready)}</small>` : ''}
           ${t.notes ? `<p>“${esc(t.notes)}”</p>` : ''}</div>`).join('')}</div>` : ''}
       ${k.m ? `<section class="maker"><div class="eyebrow spaced">The winemaker</div><h2 class="serif">${esc(w.producer || H.title)}</h2><p class="p">${esc(k.m)}</p>${/^https:\/\/[^\s"<>]+$/.test(k.w || '') ? `<a class="link-out" href="${esc(k.w)}" target="_blank" rel="noopener">Visit the winery</a>` : ''}</section>`
         : writing ? `<p class="writing">Looking up the winemaker…</p>` : ''}

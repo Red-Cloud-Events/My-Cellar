@@ -100,19 +100,79 @@ export const fmtDate = d => {
   return `${dd} ${MONTHS[m - 1]} ${y}`
 }
 
+// Aromas grouped the way tasters work through a glass: fruit first, then winemaking (oak, lees), then age.
 export const AROMAS = {
-  Red: ['Cherry', 'Raspberry', 'Plum', 'Blackcurrant', 'Blackberry', 'Violet', 'Rose', 'Pepper', 'Herbs', 'Tobacco', 'Leather', 'Earth', 'Smoke', 'Vanilla', 'Cedar', 'Chocolate', 'Tar', 'Mineral'],
-  White: ['Lemon', 'Green apple', 'Pear', 'Peach', 'Apricot', 'Tropical', 'Honeysuckle', 'White flowers', 'Almond', 'Butter', 'Toast', 'Vanilla', 'Herbs', 'Saline', 'Mineral', 'Honey'],
+  Red: [
+    ['Red fruit', ['Red cherry', 'Raspberry', 'Strawberry', 'Cranberry', 'Redcurrant']],
+    ['Black fruit', ['Blackcurrant', 'Blackberry', 'Black cherry', 'Plum', 'Blueberry']],
+    ['Floral & herbal', ['Violet', 'Rose', 'Mint', 'Eucalyptus', 'Dried herbs', 'Green pepper']],
+    ['Spice', ['Black pepper', 'Liquorice', 'Clove', 'Cinnamon']],
+    ['Oak', ['Vanilla', 'Cedar', 'Toast', 'Smoke', 'Coconut', 'Mocha']],
+    ['Earth & age', ['Leather', 'Tobacco', 'Forest floor', 'Mushroom', 'Graphite', 'Tar', 'Dried fruit']],
+  ],
+  White: [
+    ['Citrus', ['Lemon', 'Lime', 'Grapefruit', 'Orange peel']],
+    ['Orchard & stone fruit', ['Green apple', 'Pear', 'Quince', 'Peach', 'Apricot']],
+    ['Tropical', ['Pineapple', 'Passion fruit', 'Mango', 'Melon', 'Lychee']],
+    ['Floral & herbal', ['White flowers', 'Honeysuckle', 'Elderflower', 'Cut grass', 'Herbs']],
+    ['Mineral', ['Wet stone', 'Flint', 'Chalk', 'Saline']],
+    ['Winemaking', ['Butter', 'Cream', 'Brioche', 'Vanilla', 'Toast', 'Almond']],
+    ['Age', ['Honey', 'Hazelnut', 'Petrol', 'Dried apricot', 'Marmalade']],
+  ],
+  'Rosé': [
+    ['Red fruit', ['Strawberry', 'Raspberry', 'Red cherry', 'Redcurrant', 'Watermelon']],
+    ['Citrus & stone fruit', ['Grapefruit', 'Orange peel', 'Peach', 'Melon']],
+    ['Floral & herbal', ['Rose', 'White flowers', 'Garrigue', 'Herbs']],
+    ['Mineral', ['Wet stone', 'Saline']],
+  ],
 }
-export const aromasFor = t => (t === 'Red' || t === 'Fortified' ? AROMAS.Red : AROMAS.White)
+const aroKind = t => (t === 'Red' || t === 'Fortified' ? 'Red' : t === 'Rosé' ? 'Rosé' : 'White')
+export const aromaGroups = t => AROMAS[aroKind(t)]
+export const aromasFor = t => aromaGroups(t).flatMap(g => g[1])
 
-// Hue swatches for the tasting session, by wine type.
+// Colour in the glass (WSET terms), by wine type.
 export const HUES = {
-  Red: [['Purple', '#4b1438'], ['Ruby', '#7d1430'], ['Garnet', '#7a2423'], ['Brick', '#8a3a24']],
-  White: [['Pale lemon', '#efe7a8'], ['Lemon', '#e6d56b'], ['Gold', '#d9b04a'], ['Amber', '#c4862f']],
-  'Rosé': [['Pale pink', '#f2c4c6'], ['Salmon', '#f0a28b'], ['Pink', '#e57c93'], ['Onion skin', '#d99a6c']],
+  Red: [['Purple', '#4b1438'], ['Ruby', '#7d1430'], ['Garnet', '#7a2423'], ['Tawny', '#8a4a2a']],
+  White: [['Lemon-green', '#e4e39a'], ['Lemon', '#e6d56b'], ['Gold', '#d9b04a'], ['Amber', '#c4862f']],
+  'Rosé': [['Pink', '#e9a0ae'], ['Salmon', '#f0a28b'], ['Copper', '#d98d62'], ['Orange', '#d9743f']],
+  Orange: [['Gold', '#d9b04a'], ['Amber', '#c4862f'], ['Orange', '#d9743f'], ['Copper', '#b5683c']],
 }
 export const huesFor = t => HUES[t] || (t === 'Red' || t === 'Fortified' ? HUES.Red : HUES.White)
+// How pale or deep: mixes the colour towards the glass.
+export const DEPTH = [['Pale', 55], ['Medium', 15], ['Deep', 0]]
+export function hueAt(c, depth = 'Medium') {
+  const m = (DEPTH.find(d => d[0] === depth) || DEPTH[1])[1] / 100, a = c.match(/\w\w/g).map(x => parseInt(x, 16)), g = [251, 248, 238]
+  return '#' + a.map((v, i) => Math.round(v * (1 - m) + g[i] * m).toString(16).padStart(2, '0')).join('')
+}
+
+// Structure scales, as a sommelier would say them. Slider 0-100 maps onto the words.
+export const SCALE5 = ['Low', 'Medium−', 'Medium', 'Medium+', 'High']
+export const PALATE = {
+  sweet: { name: 'Sweetness', ends: ['Dry', 'Luscious'], words: ['Bone dry', 'Dry', 'Off-dry', 'Medium', 'Sweet', 'Luscious'] },
+  acidity: { name: 'Acidity', ends: ['Low', 'High'], words: SCALE5 },
+  tannin: { name: 'Tannin', ends: ['Low', 'High'], words: SCALE5 },
+  alcohol: { name: 'Alcohol', ends: ['Low', 'High'], words: ['Low', 'Medium', 'High'] },
+  body: { name: 'Body', ends: ['Light', 'Full'], words: ['Light', 'Medium−', 'Medium', 'Medium+', 'Full'] },
+  mousse: { name: 'Mousse', ends: ['Delicate', 'Aggressive'], words: ['Delicate', 'Creamy', 'Aggressive'] },
+  finish: { name: 'Finish', ends: ['Short', 'Long'], words: ['Short', 'Medium−', 'Medium', 'Medium+', 'Long'] },
+}
+export const palWord = (k, v) => { const w = PALATE[k].words; return w[Math.min(w.length - 1, Math.floor(v / 100 * w.length))] }
+export const NOSE_INT = ['Light', 'Medium', 'Pronounced']
+export const DEVELOP = ['Youthful', 'Developing', 'Fully developed', 'Tiring']
+export const TANNIN_FEEL = ['Silky', 'Fine-grained', 'Chalky', 'Firm', 'Coarse']
+export const READY = ['Too young', 'Drink now, can age', 'At its peak', 'Past its best']
+
+// One line a sommelier would recognise, from a saved tasting.
+export function tastingLine(t) {
+  const p = (k, v) => v != null && PALATE[k] ? `${palWord(k, v).toLowerCase()} ${PALATE[k].name.toLowerCase()}` : ''
+  return [
+    [t.depth && t.depth.toLowerCase(), t.hue && t.hue.toLowerCase()].filter(Boolean).join(' '),
+    t.nose && `${t.nose.toLowerCase()} nose`, t.dev && t.dev.toLowerCase(),
+    t.sweet != null && palWord('sweet', t.sweet).toLowerCase(),
+    p('acidity', t.acidity), t.tannin != null && [t.feel && t.feel.toLowerCase(), p('tannin', t.tannin)].filter(Boolean).join(', '),
+    p('alcohol', t.alcohol), p('body', t.body), p('mousse', t.mousse), p('finish', t.finish),
+  ].filter(Boolean).join(' · ')
+}
 
 // Bottle illustration (SVG), coloured by type.
 // Elegant sage outline bottle, the same for every wine.
