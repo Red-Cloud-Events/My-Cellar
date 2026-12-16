@@ -365,7 +365,7 @@ export function bestWindow(r) {
 }
 
 // ---------- Bottle detail ----------
-export function detailView(w, doc) {
+export function detailView(w, doc, writing = false) {
   const r = readiness(w), k = w.know || {}, H = headline(w)
   const last = (w.tastings || []).slice(-1)[0]
   const facts = [
@@ -412,9 +412,8 @@ export function detailView(w, doc) {
         ${[...w.tastings].reverse().map(t => `<div class="trow"><div><b>${fmtDate(t.d)}</b>${t.score > 0 ? `<span class="lscore sm">${fmtScore(t.score)}</span>` : ''}</div>
           <small>${esc([t.hue, ...(t.aromas || [])].filter(Boolean).join(' · '))}</small>
           ${t.notes ? `<p>“${esc(t.notes)}”</p>` : ''}</div>`).join('')}</div>` : ''}
-      ${k.m ? `<section class="maker"><div class="eyebrow spaced">The winemaker</div><h2 class="serif">${esc(w.producer || H.title)}</h2><p class="p">${esc(k.m)}</p></section>`
-        : `<div class="card deepen"><div class="card-h">More about this wine</div><p class="p small">The winemaker's story, food pairings, serving tips and how it compares to the rest of your cellar.</p>
-        <button class="btn ghost small" data-deepen="${esc(w.id)}">Write it with AI</button></div>`}
+      ${k.m ? `<section class="maker"><div class="eyebrow spaced">The winemaker</div><h2 class="serif">${esc(w.producer || H.title)}</h2><p class="p">${esc(k.m)}</p>${/^https:\/\/[^\s"<>]+$/.test(k.w || '') ? `<a class="link-out" href="${esc(k.w)}" target="_blank" rel="noopener">Visit the winery</a>` : ''}</section>`
+        : writing ? `<p class="writing">Looking up the winemaker…</p>` : ''}
       ${w.region || w.country ? `<section class="region-card"><div class="eyebrow spaced">The region</div>
         <div class="regmap" data-regmap></div>
         <div class="rm-cap"><h2 class="serif">${esc(w.region || w.country)}</h2><span class="rm-coord">${esc(w.region && w.country ? w.country : '')}</span></div>

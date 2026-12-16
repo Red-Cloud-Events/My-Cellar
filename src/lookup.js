@@ -39,23 +39,34 @@ const toB64 = blob => new Promise((ok, no) => {
   r.onload = () => ok(String(r.result).split(',')[1]); r.onerror = no; r.readAsDataURL(blob)
 })
 
-async function ask({ system, content, schema, effort = 'low' }) {
+async function ask({ system, content, schema, effort = 'low', tools }) {
   const key = aiKey()
   if (!key) throw Object.assign(new Error('Add your AI key in Account first.'), { code: 'nokey' })
   // The key belongs to the person using the app and never leaves their device except to Anthropic.
   const { default: Anthropic } = await import('@anthropic-ai/sdk')
   const client = new Anthropic({ apiKey: key, dangerouslyAllowBrowser: true })
-  let res
+  const messages = [{ role: 'user', content }]
+  const send = (withTools) => client.beta.messages.create({
+    model: 'claude-opus-5-5',
+    max_tokens: tools ? 16000 : 6000,
+    betas: ['server-side-fallback-2026-07-01'],
+    fallbacks: 'default',
+    output_config: { effort, format: { type: 'json_schema', schema } },
+    system,
+    ...(withTools && tools ? { tools } : {}),
+    messages,
+  })
+  let res, useTools = !!tools
   try {
-    res = await client.beta.messages.create({
-      model: 'claude-opus-5-5',
-      max_tokens: 6000,
-      betas: ['server-side-fallback-2026-07-01'],
-      fallbacks: 'default',
-      output_config: { effort, format: { type: 'json_schema', schema } },
-      system,
-      messages: [{ role: 'user', content }],
-    })
+    try { res = await send(useTools) } catch (e) {
+      // If web search is switched off for this key's organization, write the notes without it.
+      if (useTools && e instanceof Anthropic.BadRequestError) { useTools = false; res = await send(false) } else throw e
+    }
+    // A long web-search turn can pause; send it back unchanged so it carries on (at most 4 times).
+    for (let i = 0; i < 4 && res.stop_reason === 'pause_turn'; i++) {
+      messages.push({ role: 'assistant', content: res.content })
+      res = await send(useTools)
+    }
   } catch (e) {
     if (e instanceof Anthropic.AuthenticationError) throw new Error('That AI key was not accepted. Check it in Account.')
     if (e instanceof Anthropic.PermissionDeniedError) throw new Error('That AI key is not allowed to do this.')
@@ -64,10 +75,13 @@ async function ask({ system, content, schema, effort = 'low' }) {
     if (e instanceof Anthropic.APIError) throw new Error(`The AI had a problem (${e.status || 'error'}). Try again.`)
     throw e
   }
+  if (res.stop_reason === 'pause_turn') throw new Error('The AI took too long. Try again later.')
   if (res.stop_reason === 'refusal') throw new Error('The AI could not help with this one.')
   if (res.stop_reason === 'max_tokens') throw new Error('The AI answer was cut off. Try again.')
-  const txt = res.content.find(b => b.type === 'text')?.text
-  try { return JSON.parse(txt) } catch { throw new Error('The AI answer was cut off. Try again.') }
+  const texts = res.content.filter(b => b.type === 'text').map(b => b.text)
+  const txt = texts[texts.length - 1]
+  try { return JSON.parse(txt) } catch {}
+  try { return JSON.parse(texts.join('')) } catch { throw new Error('The AI answer was cut off. Try again.') }
 }
 
 export async function aiFill({ text = '', image = null }) {
@@ -89,7 +103,7 @@ export async function aiFill({ text = '', image = null }) {
 const DEEP = {
   type: 'object',
   additionalProperties: false,
-  required: ['information', 'palate', 'pairing', 'serving', 'compare', 'winemaker', 'region', 'lat', 'lon'],
+  required: ['information', 'palate', 'pairing', 'serving', 'compare', 'winemaker', 'website', 'region', 'lat', 'lon'],
   properties: {
     information: { type: 'string', description: '2-3 sentences: the appellation and its rules or rank, the style, and what the vintage was like' },
     palate: { type: 'string', description: '2-3 sentences: how it tastes and evolves in the glass, written for this drinker' },
@@ -97,22 +111,23 @@ const DEEP = {
     serving: { type: 'string', description: 'temperature, decanting and glass, as a short phrase' },
     compare: { type: 'string', description: '1-2 sentences: where it sits against the other wines in this cellar, naming one or two of them' },
     winemaker: { type: 'string', description: '3-4 sentences about the producer or estate: who, history, vineyards, approach. Do not invent names or dates you are unsure of' },
+    website: { type: 'string', description: "the winery's official website (https://...), or empty if you did not find it" },
     region: { type: 'string', description: '2 sentences about the region: climate, soils, what it is known for' },
     lat: { type: 'number', description: 'latitude of the wine region centre' },
     lon: { type: 'number', description: 'longitude of the wine region centre' },
   },
 }
-const DEEP_PROMPT = `You write the notes on one bottle's page in a personal wine cellar app. The tone is calm, knowledgeable and concise, like a good sommelier. Plain text only, no markdown. Be accurate: if you are not sure of a fact about a small producer, say what is typical of the region instead of making it up.`
+const DEEP_PROMPT = `You write the notes on one bottle's page in a personal wine cellar app. The tone is calm, knowledgeable and concise, like a good sommelier. Plain text only, no markdown. Search the web first: look for the winery's own website, and the wine on shop or critic pages, so the winemaker story and facts are right. Be accurate: if you cannot confirm a fact about a small producer, say what is typical of the region instead of making it up. Your final answer is only the JSON.`
 
 export async function aiDeepen(w, wines, profile = '') {
   const fmt = x => [x.producer, x.name, x.vintage].filter(Boolean).join(' ') + (x.rating > 0 ? ` (scored ${x.rating}/10)` : '')
   const others = wines.filter(x => x !== w).slice(0, 60).map(fmt).join('; ')
   const text = `The bottle: ${fmt(w)}. Type: ${w.type || '?'}. Grape: ${w.grape || '?'}. Region: ${[w.region, w.country].filter(Boolean).join(', ') || '?'}.${w.know?.n ? ' Typical note: ' + w.know.n : ''}
 Other wines in this cellar and tasting log: ${others || 'none yet'}.${profile ? '\nWhat this drinker likes: ' + profile : ''}`
-  const d = await ask({ system: DEEP_PROMPT, content: [{ type: 'text', text }], schema: DEEP, effort: 'medium' })
+  const d = await ask({ system: DEEP_PROMPT, content: [{ type: 'text', text }], schema: DEEP, effort: 'medium', tools: [{ type: 'web_search_20260318', name: 'web_search', max_uses: 5 }] })
   const ok = (n, lo, hi) => typeof n === 'number' && n >= lo && n <= hi
   return {
     k: clean(d.information), t: clean(d.palate), p: clean(d.pairing), s: clean(d.serving), c: clean(d.compare),
-    m: clean(d.winemaker), r: clean(d.region), ...(ok(d.lat, -90, 90) && ok(d.lon, -180, 180) && (d.lat || d.lon) ? { ll: [d.lon, d.lat] } : {}),
+    m: clean(d.winemaker), r: clean(d.region), w: /^https:\/\/[^\s"<>]+$/.test(clean(d.website)) ? clean(d.website) : '', ...(ok(d.lat, -90, 90) && ok(d.lon, -180, 180) && (d.lat || d.lon) ? { ll: [d.lon, d.lat] } : {}),
   }
 }

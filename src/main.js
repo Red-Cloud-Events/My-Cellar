@@ -180,7 +180,7 @@ function refreshDetail() {
     const w = W(top.el.dataset.id)
     if (!w) return closeSheet()
     const sc = top.el.scrollTop
-    top.el.querySelector('.sheet-in').innerHTML = detailView(w, S.doc)
+    top.el.querySelector('.sheet-in').innerHTML = detailView(w, S.doc, isWriting(w.id))
     top.el.scrollTop = sc
     wireScore(top.el, w); wireRegion(top.el, w)
   }
@@ -188,22 +188,23 @@ function refreshDetail() {
 
 function openDetail(id) {
   const w = W(id); if (!w) return
-  const el = openSheet(detailView(w, S.doc), 'detail-sheet', el => { wireScore(el, w); wireRegion(el, w) })
+  autoNotes(w)
+  const el = openSheet(detailView(w, S.doc, isWriting(id)), 'detail-sheet', el => { wireScore(el, w); wireRegion(el, w) })
   el.dataset.id = id
 }
 function wireRegion(el, w) { const b = el.querySelector('[data-regmap]'); if (b) mountRegionMap(b, w) }
 
-// Winemaker, pairing, serving and region notes, written once by the AI and kept with the bottle.
-async function deepen(w) {
-  const d = await aiDeepen(w, S.doc.wines, S.doc.profile || '')
-  w.know = { ...(w.know || {}), ...d, k: d.k || w.know?.k || '', t: d.t || w.know?.t || '' }
-  w.u = Date.now(); commit()
-}
-async function deepenBtn(btn) {
-  const w = W(btn.dataset.deepen); if (!w) return
-  if (!aiKey()) return toast('Add your AI key in Account first')
-  btn.disabled = true; btn.textContent = 'Writing… about 20 seconds'
-  try { await deepen(w); refreshDetail() } catch (e) { btn.disabled = false; btn.textContent = 'Write it with AI'; toast(e.message) }
+// Winemaker, pairing, serving and region notes: written automatically (the AI looks up the winery online)
+// when a bottle is added, consumed, or first opened, then kept with the bottle.
+const writing = new Set(), tried = new Set()
+export const isWriting = id => writing.has(id)
+function autoNotes(w) {
+  if (!w || w.know?.m || !aiKey() || writing.has(w.id) || tried.has(w.id)) return
+  writing.add(w.id); tried.add(w.id)
+  aiDeepen(w, S.doc.wines, S.doc.profile || '')
+    .then(d => { w.know = { ...(w.know || {}), ...d, k: d.k || w.know?.k || '', t: d.t || w.know?.t || '' }; w.u = Date.now(); commit() })
+    .catch(e => console.warn('notes', e.message))
+    .finally(() => { writing.delete(w.id); refreshDetail() })
 }
 
 function wireScore(el, w) {
@@ -281,7 +282,7 @@ function tastingSession(id) {
       if (st.score > 0) w.rating = st.score
       if (st.notes) w.notes = st.notes
       w.u = Date.now()
-      commit()
+      commit(); autoNotes(w)
       closeAll()
       ui.tab = 'tasted'; ui.nextIdx = 0; render(); window.scrollTo(0, 0)
       toast(st.score > 0 ? `Saved: ${fmtScore(st.score)} · ${scoreWord(st.score)}` : 'Tasting saved ✓')
@@ -361,7 +362,7 @@ function wineForm(id) {
     if (d.note && !tgt.know?.n) tgt.know = { ...(tgt.know || {}), n: d.note }
     const link = (d.img || '').trim()
     if (/^https:\/\/\S+$/i.test(link)) { if (link !== tgt.img) { tgt.img = link; tgt.label = 0 } } else if (!link && id) delete tgt.img
-    commit(); closeSheet(); refreshDetail(); render()
+    commit(); closeSheet(); refreshDetail(); render(); if (!id) autoNotes(tgt)
     toast(id ? 'Saved ✓' : 'Added to your cellar ✓')
   })
 }
@@ -518,9 +519,8 @@ function settingsSheet() {
     <label class="full">Your palate<textarea id="profile" rows="4" placeholder="What you like, so tips can be written for you">${esc(S.doc.profile || '')}</textarea></label>
     <div class="card full hero-set"><b>Welcome picture</b><small>Shown on the sign-in screen. Kept on this phone only.</small>
       <div class="form-acts"><label class="btn ghost small">Choose picture<input type="file" accept="image/*" id="heroPick" hidden></label>${welcomePic() ? '<button class="btn ghost small" data-act="heroclear">Use the vineyard</button>' : ''}</div></div>
-    <div class="card full hero-set"><b>AI helper</b><small>Reads wine labels and fills in details when you add a bottle. Uses your own Claude API key (from console.anthropic.com), saved on this phone only. Each scan costs about one or two cents.</small>
+    <div class="card full hero-set"><b>AI helper</b><small>Reads wine labels, fills in details, and writes each bottle's winemaker, pairing and region notes automatically (looking up the winery online). Uses your own Claude API key (from console.anthropic.com), saved on this phone only. Each bottle costs a few cents.</small>
       <div class="find-row" style="margin-top:10px"><input id="aiKey" type="password" autocomplete="off" placeholder="sk-ant-…" value="${aiKey() ? '••••••••' : ''}"><button class="btn ghost small" id="aiSave">${aiKey() ? 'Remove' : 'Save'}</button></div></div>
-    ${aiKey() ? `<button class="btn ghost full left" data-act="deepenall">${I.edit} Write winemaker &amp; pairing notes for all bottles (${S.doc.wines.filter(w => !w.know?.m).length} left)</button>` : ''}
     <button class="btn ghost full left" data-act="missingpics">${I.camera} Bottles without a photo (${S.doc.wines.filter(w => !w.label && !w.img).length})</button>
     <button class="btn ghost full left" data-act="import">${I.upload} Import from the old app</button>
     <button class="btn ghost full left" data-act="export">${I.download} Download a backup</button>
@@ -608,7 +608,6 @@ document.addEventListener('click', e => {
   const gt = t.closest('[data-goto]'); if (gt) { closeAll(); ui.tab = gt.dataset.goto; render(); window.scrollTo(0, 0); return }
   const rg = t.closest('[data-reg]'); if (rg) return pickRegion(rg.dataset.reg)
   const il = t.closest('[data-imglink]'); if (il) return photoLinkSheet(il.dataset.imglink)
-  const dp = t.closest('[data-deepen]'); if (dp) return deepenBtn(dp)
   const ab = t.closest('[data-addbottle]'); if (ab) {
     const w = W(ab.dataset.addbottle); w.qty = (w.qty || 0) + 1; w.u = Date.now(); commit(); refreshDetail(); render(); return toast(`${w.qty} in your cellar ✓`)
   }
@@ -619,19 +618,6 @@ document.addEventListener('click', e => {
   const act = t.closest('[data-act]')?.dataset.act
   if (act) e.preventDefault()
   if (act === 'add') return wineForm()
-  if (act === 'deepenall') {
-    const todo = S.doc.wines.filter(w => !w.know?.m); if (!todo.length) return toast('Every bottle has its notes ✓')
-    const b = t.closest('[data-act]'); b.disabled = true
-    ;(async () => {
-      let n = 0
-      for (const w of todo) {
-        b.textContent = `Writing ${n + 1} of ${todo.length}… keep this open`
-        try { await deepen(w); n++ } catch (e) { toast(e.message); break }
-      }
-      b.textContent = `Done: ${n} bottles written`; toast(`${n} bottles have new notes ✓`)
-    })()
-    return
-  }
   if (act === 'missingpics') { closeSheet(); return setTimeout(missingPicsSheet, 280) }
   if (act === 'filters') return filtersSheet()
   if (act === 'settings') return settingsSheet()
