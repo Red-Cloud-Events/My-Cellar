@@ -296,6 +296,7 @@ function wineForm(id) {
       <div class="find-row"><input id="fq" type="search" placeholder="Wine name, e.g. Jadot Beaujolais" autocomplete="off" enterkeyhint="search"><button type="button" class="btn small" id="fgo">Find on LCBO</button></div>
       <p class="find-msg">Opens LCBO. Press and hold the bottle photo, tap <i>Copy image address</i>, then paste it below. Not at LCBO? <button type="button" class="link" id="fgoog">Search Google</button></p>
       <label class="find-photo">Bottle photo link<span class="find-row"><input name="img" type="url" inputmode="url" placeholder="Paste the photo address" value="${esc(id ? (w.img || '') : '')}" autocomplete="off"><span class="pic-prev" id="picPrev"></span></span></label>
+      ${id ? `<div class="find-row"><label class="btn ghost small">${I.camera} Upload photo<input type="file" accept="image/*" id="fphoto" hidden></label>${w.label || w.img ? '<button type="button" class="btn ghost small" id="fphotoDel">Remove photo</button>' : ''}</div>` : ''}
       <div class="find-row"><label class="btn ghost small">${I.upload} Scan label<input type="file" accept="image/*" capture="environment" id="fscan" hidden></label><button type="button" class="btn ghost small" id="fai">Fill details with AI</button></div>
       <div id="fres" class="find-res"></div>
       <input type="hidden" name="note" value="">
@@ -320,6 +321,16 @@ function wineForm(id) {
     commit(); closeAll(); render(); toast('Deleted')
   })
   wireFinder(el, w, id)
+  el.querySelector('#fphoto')?.addEventListener('change', async e => {
+    const f = e.target.files[0]; if (!f) return
+    try { toast('Uploading photo…'); await uploadLabel(id, await shrinkImage(f)); w.label = 1; delete w.img; el.querySelector('#wf').elements.img.value = ''; w.u = Date.now(); commit(); refreshDetail(); render(); toast('Photo saved ✓') }
+    catch (err) { toast('Photo not saved: ' + err.message, true) }
+  })
+  el.querySelector('#fphotoDel')?.addEventListener('click', e => {
+    if (w.label) deleteLabel(id).catch(() => {})
+    w.label = 0; delete w.img; el.querySelector('#wf').elements.img.value = ''; el.querySelector('#picPrev').innerHTML = ''
+    w.u = Date.now(); commit(); refreshDetail(); render(); e.target.remove(); toast('Photo removed')
+  })
   el.querySelector('#wf').addEventListener('submit', async e => {
     e.preventDefault()
     const d = Object.fromEntries(new FormData(e.target))
@@ -482,7 +493,7 @@ function menuSheet() {
     <div class="t-top"><button class="icon-btn plain" data-close aria-label="Close menu">${I.close}</button><span class="menu-brand">My Cellar</span><span></span></div>
     <div class="menu-links">${TABS.map(([k, l]) => `<button data-go="${k}" class="${ui.tab === k ? 'on' : ''}">${l}</button>`).join('')}
       <button class="soft" data-go="add">Add a bottle</button><button class="soft" data-go="account">Account</button></div>
-    <div class="menu-foot"><span>${st} in stock</span><span>${drunk} bottles drunk</span></div></nav>`, 'menu-sheet')
+    <div class="menu-foot"><span>${st} in stock</span><span>${drunk} bottles consumed</span></div></nav>`, 'menu-sheet')
 }
 
 // ----- settings -----
@@ -545,7 +556,7 @@ function importSheet() {
     try {
       const { doc, summary } = await importHandover([...files], t => { msg.textContent = t })
       S.doc = doc; commit()
-      msg.innerHTML = `<div class="ok">${I.check}<div><b>Imported</b><small>${summary.wines} wines · ${summary.inStock} in stock · ${summary.drunk} bottles drunk · ${summary.scores} scores · ${summary.photos} label photos · ${summary.know} wine notes</small></div></div>
+      msg.innerHTML = `<div class="ok">${I.check}<div><b>Imported</b><small>${summary.wines} wines · ${summary.inStock} in stock · ${summary.drunk} bottles consumed · ${summary.scores} scores · ${summary.photos} label photos · ${summary.know} wine notes</small></div></div>
         <button class="btn wide" data-act="seecellar" style="margin-top:14px">Open my cellar</button>`
       ui.tab = 'home'; render()
     } catch (e) { msg.innerHTML = `<span class="bad">${esc(e.message || e)}</span>` }

@@ -482,3 +482,10 @@ label.filled input, label.filled select { background: #eef0e4 }
 .mp-top { display: flex; align-items: center; gap: 8px } .mp-name { flex: 1; min-width: 0 }
 .mp-name b { display: block; font: 400 19px/1.1 var(--serif) } .mp-name small { color: var(--mute); font-size: 12.5px }
 .mp-row.done .mp-name b::after { content: ' ✓'; color: var(--sage) }
+.visually-hidden { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap }
+/* Home Cellar / Tasted buttons: sage highlight with light text */
+.hb { padding: 14px 12px; margin: 0 -12px; border-radius: 4px; transition: background .2s, color .2s }
+.hb:hover, .hb:active, .hb:focus-visible { background: var(--sage); color: var(--cream); border-top-color: var(--sage) }
+.hb:hover small, .hb:active small, .hb:focus-visible small { color: rgba(245,245,238,.75) }
+.hb:hover i, .hb:active i, .hb:focus-visible i { background: transparent; color: var(--cream); border-color: var(--cream) }
+.up-row .lthumb.pic-box { width: 44px; height: 60px }

@@ -130,7 +130,7 @@ function onboarding() {
 
 // ---------- Home dashboard ----------
 const nbOf = w => w.consumed || 0
-// Bottles drunk per region (or country when no region), split into on-map points and the rest.
+// Bottles consumed per region (or country when no region), split into on-map points and the rest.
 export function regionPoints(W) {
   const pm = {}, beyond = {}
   W.forEach(w => {
@@ -173,18 +173,17 @@ export function homeView(doc, ui) {
   const scored = W.filter(w => w.rating > 0).length
   const photo = window.MC_HOME_URL || window.MC_SEED?.homePic
   return `<section class="hero band home-hero${photo ? ' has-photo' : ''}">${photo ? `<img class="scene hero-photo" src="${esc(photo)}" alt="">` : scene()}
-    <div class="hero-bar">${menuBtn}<h1 class="title-center">Home</h1><span></span></div>
+    <div class="hero-bar">${menuBtn}<h1 class="title-center visually-hidden">Home</h1><span></span></div>
     <div class="lockup"><span>My</span><b>Cellar</b></div>
-    <div class="home-stats"><div><b>${stockN}</b><span>In stock</span></div><div><b>${bottles}</b><span>Drunk</span></div><div><b>${all.length}</b><span>Regions</span></div></div>
+    <div class="home-stats"><div><b>${stockN}</b><span>In stock</span></div><div><b>${bottles}</b><span>Consumed</span></div><div><b>${all.length}</b><span>Regions</span></div></div>
   </section>
   <section class="pad">
     <div class="home-btns">
       <button class="hb" data-goto="cellar"><span class="hb-t">Cellar</span><small>${plural(stockN, 'bottle')} in stock</small><i>→</i></button>
-      <button class="hb" data-act="add"><span class="hb-t">Add a bottle</span><small>Bought something new?</small><i>+</i></button>
       <button class="hb" data-goto="tasted"><span class="hb-t">Tasted</span><small>${plural(W.length, 'wine')} · ${scored} scored</small><i>→</i></button>
     </div>
     ${up ? (() => { const L = readyLine(up.r); return `<button class="card upnext" data-open="${esc(up.w.id)}"><div class="card-h">Drink next<span class="sv ${L.cls}">${esc(L.k)}</span></div>
-      <div class="up-row"><span class="lthumb">${thumb(up.w)}</span><span class="lmain"><b>${esc(up.w.name)}${up.w.vintage ? ' ' + up.w.vintage : ''}</b><small>${esc(up.w.producer || '')}</small></span><i class="arrow">→</i></div></button>` })() : ''}
+      <div class="up-row"><span class="lthumb pic-box">${pic(up.w)}</span><span class="lmain"><b>${esc(up.w.name)}${up.w.vintage ? ' ' + up.w.vintage : ''}</b><small>${esc(up.w.producer || '')}</small></span><i class="arrow">→</i></div></button>` })() : ''}
     ${recent.length ? `<div class="sec-row"><h2 class="sec">Recently</h2><button class="link" data-goto="tasted">See all</button></div>
     <div class="hscroll">${recent.map(w => `<button class="rcard" data-open="${esc(w.id)}">
       <span class="rthumb pic-box">${pic(w)}</span>
@@ -330,7 +329,7 @@ export function tastedView(doc, ui) {
 
   return `<section class="hero band tasted-hero">
     <div class="hero-bar">${menuBtn}<h1 class="title-center">Tasted</h1><span></span></div>
-    <div class="hero-split"><div><div class="kicker">Bottles drunk</div><div class="bignum">${bottles}<span>bottles</span></div></div>
+    <div class="hero-split"><div><div class="kicker">Bottles consumed</div><div class="bignum">${bottles}<span>bottles</span></div></div>
       ${R.length ? `<div class="side-num"><div class="kicker dim">Avg score</div><div class="mid">${avg(R.map(w => w.rating)).toFixed(1)}</div></div>` : ''}</div>
     <p class="insight"><b>${op}%</b> Old World. Your go-to is <b>${esc(topR?.k || '–')}</b>${topG ? `, mostly <b>${esc(topG.k)}</b>` : ''}.${best ? ` Top score: <b>${esc(best.name)}</b> (${fmtScore(best.rating)}).` : ''}</p>
   </section>
@@ -344,7 +343,7 @@ export function tastedView(doc, ui) {
     ${todo.length ? `<button class="card nudge" data-act="todo"><span><b>${plural(todo.length, 'bottle')} to score</b><small>Tap to score them while you remember</small></span></button>` : ''}
     <div class="card"><div class="card-h">By month</div>
       <div class="months">${months.map(x => `<div class="${x.key === cur ? 'cur' : ''}"><em>${x.n || ''}</em><i style="height:${x.n ? Math.max(8, x.n / mm * 100) : 4}%"></i><span>${x.m}</span></div>`).join('')}</div></div>
-    <div class="card"><div class="card-h">Regions you've drunk</div>
+    <div class="card"><div class="card-h">Regions you've tasted</div>
       <div class="mapwrap">${mapSvg(Object.values(pm))}</div>
       ${Object.keys(beyond).length ? `<div class="muted small" style="margin:10px 0 6px">Beyond the map</div><div class="chips static">${Object.entries(beyond).sort((a, b) => b[1] - a[1]).map(([k, n]) => `<span class="chip">${flag(k.split(', ').pop())} ${esc(k)} <i>${n}</i></span>`).join('')}</div>` : ''}
     </div>
@@ -372,18 +371,18 @@ export function detailView(w, doc) {
   const last = (w.tastings || []).slice(-1)[0]
   const facts = [
     ['Grape', w.grape], ['Body', bodyOf(w)], ['Price', w.price ? money(w.price, doc.currency) : ''],
-    ['In stock', w.qty ? String(w.qty) : '0'], ['Drunk', w.consumed ? plural(w.consumed, 'bottle') : ''],
-    ['Last drunk', fmtDate(w.lastDrunk)], ['Window', `${r.from}–${r.to}${r.estimated ? ' (est.)' : ''}`],
+    ['In stock', w.qty ? String(w.qty) : '0'], ['Consumed', w.consumed ? plural(w.consumed, 'bottle') : ''],
+    ['Last consumed', fmtDate(w.lastDrunk)], ['Window', `${r.from}–${r.to}${r.estimated ? ' (est.)' : ''}`],
     ['Community', w.ct ? w.ct + ' / 100' : ''], ['Added', fmtDate(w.added)],
   ].filter(f => f[1])
   return `<div class="detail">
     <div class="d-top"><button class="icon-btn" data-close aria-label="Back">${I.back}</button><button class="icon-btn" data-edit="${esc(w.id)}" aria-label="Edit wine">${I.edit}</button></div>
     <div class="d-hero pic-hero">
       <div class="d-bottle">${pic(w, 'huge')}</div>
-      <div class="photo-acts">
-        <label class="photo-btn">${I.camera}<span>${w.label ? 'Change photo' : 'Add photo'}</span><input type="file" accept="image/*" data-photo="${esc(w.id)}" hidden></label>
-        <button class="photo-btn" data-imglink="${esc(w.id)}">${w.img && !w.label ? 'Change link' : 'Paste photo link'}</button>
-      </div>
+      ${w.label || w.img ? '' : `<div class="photo-acts">
+        <label class="photo-btn">${I.camera}<span>Add photo</span><input type="file" accept="image/*" data-photo="${esc(w.id)}" hidden></label>
+        <button class="photo-btn" data-imglink="${esc(w.id)}">Paste photo link</button>
+      </div>`}
     </div>
     <div class="d-head">
       <div class="eyebrow spaced">${esc([w.region, w.country].filter(Boolean).join(', '))}</div>
