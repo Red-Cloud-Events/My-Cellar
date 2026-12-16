@@ -8,6 +8,10 @@ mkdirSync('dist', { recursive: true })
 cpSync('public', 'dist', { recursive: true })
 for (const f of ['dist/index.html', 'dist/sw.js']) writeFileSync(f, readFileSync(f, 'utf8').replaceAll('__V__', V))
 // MC_NOLOGIN=1 builds a version with sign-in switched off: everything is kept in the browser only.
+if (existsSync('dist/home.jpg')) {
+  const f = 'dist/index.html'
+  writeFileSync(f, readFileSync(f, 'utf8').replace('<script type="module"', `<script>window.MC_HOME_URL='/home.jpg?v=${V}'</script>\n<script type="module"`))
+}
 if (existsSync('dist/welcome.jpg')) {
   const f = 'dist/index.html'
   writeFileSync(f, readFileSync(f, 'utf8').replace('<script type="module"', `<script>window.MC_HERO_URL='/welcome.jpg?v=${V}'</script>\n<script type="module"`))

@@ -422,3 +422,9 @@ button.photo-btn { background: none; font: 500 11.5px var(--sans) }
 .reg-h { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin-bottom: 8px }
 .reg-h h3 { font: 400 34px/1 var(--serif) }
 .reg-h span { font: 400 11.5px var(--mono); color: var(--mute) }
+.home-hero.has-photo { min-height: 64vh; display: flex; flex-direction: column }
+.home-hero.has-photo .hero-photo { object-fit: cover; object-position: 50% 55% }
+.home-hero.has-photo::before { content: ''; position: absolute; inset: 0; z-index: 1; pointer-events: none; background: linear-gradient(rgba(20, 22, 16, .45), rgba(20, 22, 16, .1) 38%, rgba(20, 22, 16, .15) 55%, rgba(30, 34, 24, .82)) }
+.home-hero.has-photo::after { opacity: .18 }
+.home-hero.has-photo .lockup { text-shadow: 0 2px 24px rgba(0, 0, 0, .35) }
+.home-hero.has-photo .home-stats { margin-top: auto }

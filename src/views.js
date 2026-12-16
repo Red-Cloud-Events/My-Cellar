@@ -161,7 +161,8 @@ export function homeView(doc, ui) {
   const all = [...pts, ...beyond]
   const key = all.some(p => p.k === ui.reg) ? ui.reg : ''
   const scored = W.filter(w => w.rating > 0).length
-  return `<section class="hero band home-hero">${scene()}
+  const photo = window.MC_HOME_URL || window.MC_SEED?.homePic
+  return `<section class="hero band home-hero${photo ? ' has-photo' : ''}">${photo ? `<img class="scene hero-photo" src="${esc(photo)}" alt="">` : scene()}
     <div class="hero-bar">${menuBtn}<h1 class="title-center">Home</h1><span></span></div>
     <div class="lockup"><span>My</span><b>Cellar</b></div>
     <div class="home-stats"><div><b>${stockN}</b><span>In stock</span></div><div><b>${bottles}</b><span>Drunk</span></div><div><b>${all.length}</b><span>Regions</span></div></div>

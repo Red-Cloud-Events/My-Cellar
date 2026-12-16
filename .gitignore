@@ -6,4 +6,5 @@ seed*.json
 handover/
 # Welcome picture: deployed to the site but kept out of the public repo
 public/welcome.jpg
+public/home.jpg
 *.zip
