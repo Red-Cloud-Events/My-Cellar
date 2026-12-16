@@ -1,6 +1,5 @@
 // Wine lookup for the add-wine form.
-// 1) Open Food Facts: free product database, searched by name.
-// 2) Claude: fills the gaps from typed text and/or a label photo,
+// Claude: fills the gaps from typed text and/or a label photo,
 //    using the person's own API key saved on this device only.
 import { TYPES, BODIES } from './wine.js'
 
@@ -8,26 +7,7 @@ export const AI_KEY = 'mc-ai-key'
 export const aiKey = () => localStorage.getItem(AI_KEY) || ''
 
 const clean = s => String(s || '').replace(/\s+/g, ' ').trim()
-const firstTag = s => clean(String(s || '').split(',')[0]).replace(/^\w\w:/, '')
 
-export async function offSearch(q) {
-  const u = new URL('https://world.openfoodfacts.org/cgi/search.pl')
-  Object.entries({
-    search_terms: q, search_simple: 1, action: 'process', json: 1, page_size: 15,
-    tagtype_0: 'categories', tag_contains_0: 'contains', tag_0: 'wines',
-    fields: 'code,product_name,brands,countries,image_front_small_url,image_front_url,origins,labels',
-  }).forEach(([k, v]) => u.searchParams.set(k, v))
-  const r = await fetch(u)
-  if (!r.ok) throw new Error('Search is not answering right now.')
-  const d = await r.json()
-  return (d.products || []).filter(p => clean(p.product_name)).slice(0, 10).map(p => ({
-    name: clean(p.product_name),
-    producer: firstTag(p.brands),
-    country: firstTag(p.countries),
-    thumb: p.image_front_small_url || '',
-    img: p.image_front_url || '',
-  }))
-}
 
 const SCHEMA = {
   type: 'object',

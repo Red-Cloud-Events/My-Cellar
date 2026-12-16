@@ -5,6 +5,16 @@ import {
 } from './wine.js'
 import { REG, CEN, mapSvg, inMap } from './map.js'
 import { I } from './icons.js'
+import { labelUrl, labelBust, DEMO } from './store.js'
+const labelSrc = id => DEMO ? labelUrl(id) : `${labelUrl(id)}?v=${labelBust(id)}`
+const NOPIC = `onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'pic-miss'}))"`
+// Clean bottle photo (your own upload, or a pasted link e.g. from LCBO); the drawn sage bottle if there is none.
+// White photo backgrounds blend into the cream page (mix-blend-mode in styles.css).
+export const pic = (w, cls = '') => w.label
+  ? `<img class="bottle-pic ${cls}" src="${labelSrc(w.id)}" alt="${esc(w.name)}" loading="lazy" ${NOPIC}>`
+  : w.img
+    ? `<img class="bottle-pic ${cls}" src="${esc(w.img)}" alt="${esc(w.name)}" loading="lazy" referrerpolicy="no-referrer" ${NOPIC}>`
+    : bottleSvg(w, cls)
 
 // Grape set in fine type behind a hairline in the wine's type colour.
 export const grapeTag = (w, cls = '') => w.grape ? `<span class="grape ${cls}" style="--tc:${TCOL[w.type] || TCOL.Red}">${esc(w.grape)}</span>` : ''
@@ -14,9 +24,8 @@ export const thumb = (w, cls = '') => /big|huge/.test(cls) ? `<span class="bcirc
 // Search links for finding a bottle photo on the web
 const q = w => encodeURIComponent([w.producer, w.name, w.vintage].filter(Boolean).join(' '))
 export const photoLinks = w => [
-  ['Google', `https://www.google.com/search?tbm=isch&q=${q(w)}%20bottle`],
-  ['SAQ', `https://www.saq.com/en/catalogsearch/result/?q=${q(w)}`],
   ['LCBO', `https://www.lcbo.com/en/catalogsearch/result/?q=${q(w)}`],
+  ['Google', `https://www.google.com/search?tbm=isch&q=${q(w)}%20bottle`],
 ]
 
 // Drawn vineyard used behind sage hero panels (colours come from CSS).
@@ -142,7 +151,6 @@ export function regionPanel(doc, key) {
   return `<div class="reg-panel"><div class="reg-h"><h3 class="serif">${flag(ws[0].country)} ${esc(key)}</h3>
       <span>${plural(n, 'bottle')}${R.length ? ` · avg ${avg(R.map(w => w.rating)).toFixed(1)}` : ''}</span></div>
     <div class="rows">${ws.map(w => `<button class="lrow" data-open="${esc(w.id)}">
-      <span class="lthumb">${thumb(w)}</span>
       <span class="lmain"><b>${esc(w.name)}${w.vintage ? ' ' + w.vintage : ''}</b><small>${esc(w.producer || '')}${nbOf(w) > 1 ? ' · ' + nbOf(w) + ' bottles' : ''}</small></span>
       <span class="lscore ${w.rating > 0 ? '' : 'none'}">${fmtScore(w.rating)}</span></button>`).join('')}</div></div>`
 }
@@ -179,7 +187,7 @@ export function homeView(doc, ui) {
       <div class="up-row"><span class="lthumb">${thumb(up.w)}</span><span class="lmain"><b>${esc(up.w.name)}${up.w.vintage ? ' ' + up.w.vintage : ''}</b><small>${esc(up.w.producer || '')}</small></span><i class="arrow">→</i></div></button>` })() : ''}
     ${recent.length ? `<div class="sec-row"><h2 class="sec">Recently</h2><button class="link" data-goto="tasted">See all</button></div>
     <div class="hscroll">${recent.map(w => `<button class="rcard" data-open="${esc(w.id)}">
-      <span class="rthumb">${thumb(w)}</span>
+      <span class="rthumb pic-box">${pic(w)}</span>
       <span class="eyebrow">${w.lastDrunk ? fmtDate(w.lastDrunk) : 'Undated'}</span>
       <b>${esc(w.name)}</b><small>${esc([w.producer, w.vintage].filter(Boolean).join(', '))}</small>${grapeTag(w, 'sm')}
       <span class="lscore ${w.rating > 0 ? '' : 'none'}">${fmtScore(w.rating)}</span></button>`).join('')}</div>` : ''}
@@ -218,8 +226,7 @@ export function wineCard(w) {
     : inStock(w)
       ? `<span class="pill">${w.qty} in stock</span><i class="word">${r.state === 'young' ? 'Ready ' + r.from : r.state === 'past' ? 'Drink now' : r.state === 'soon' ? 'Drink soon' : 'Ready'}</i>`
       : `<span class="pill dim">Not scored</span>`
-  return `<article class="wcard" data-open="${esc(w.id)}" tabindex="0">
-    <div class="thumb">${thumb(w)}</div>
+  return `<article class="wcard nopic" data-open="${esc(w.id)}" tabindex="0">
     <div class="wbody">
       <div class="eyebrow">${esc([w.region || w.country, w.vintage].filter(Boolean).join(' · '))}</div>
       <h3 class="serif">${esc(w.name)}</h3>
@@ -354,7 +361,6 @@ export function tastedView(doc, ui) {
     <h2 class="sec serif">What you've had</h2>
     ${Object.entries(byMonth).map(([k, ws]) => `<h3 class="grp">${monthName(k)}<span>${sumB(ws)}</span></h3>
       <div class="card rows">${ws.map(w => `<button class="lrow" data-open="${esc(w.id)}">
-        <span class="lthumb">${thumb(w)}</span>
         <span class="lmain"><b>${esc(w.name)}${w.vintage ? ' ' + w.vintage : ''}</b><small>${esc(w.producer || '')}${w.lastDrunk ? ' · ' + fmtDate(w.lastDrunk) : ''}${nb(w) > 1 ? ' · ' + nb(w) + ' bottles' : ''}</small></span>
         <span class="lscore ${w.rating > 0 ? '' : 'none'}">${fmtScore(w.rating)}</span></button>`).join('')}</div>`).join('')}
   </section>`
@@ -372,8 +378,12 @@ export function detailView(w, doc) {
   ].filter(f => f[1])
   return `<div class="detail">
     <div class="d-top"><button class="icon-btn" data-close aria-label="Back">${I.back}</button><button class="icon-btn" data-edit="${esc(w.id)}" aria-label="Edit wine">${I.edit}</button></div>
-    <div class="d-hero band">${scene(w.id)}
-      <div class="d-bottle">${thumb(w, 'huge')}</div>
+    <div class="d-hero pic-hero">
+      <div class="d-bottle">${pic(w, 'huge')}</div>
+      <div class="photo-acts">
+        <label class="photo-btn">${I.camera}<span>${w.label ? 'Change photo' : 'Add photo'}</span><input type="file" accept="image/*" data-photo="${esc(w.id)}" hidden></label>
+        <button class="photo-btn" data-imglink="${esc(w.id)}">${w.img && !w.label ? 'Change link' : 'Paste photo link'}</button>
+      </div>
     </div>
     <div class="d-head">
       <div class="eyebrow spaced">${esc([w.region, w.country].filter(Boolean).join(', '))}</div>

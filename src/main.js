@@ -5,7 +5,7 @@ import {
 import { S, DEMO, onChange, loadLocal, clearLocal, pull, commit, setOwner, uploadLabel, deleteLabel, shrinkImage } from './store.js'
 import { nextView, nextBody, nextOrder, cellarView, tastedView, detailView, homeView, homeMap, regionPoints, regionPanel, regionChips, FKEYS, fval, scene, photoLinks } from './views.js'
 import { importHandover } from './importer.js'
-import { offSearch, aiFill, aiKey, AI_KEY } from './lookup.js'
+import { aiFill, aiKey, AI_KEY } from './lookup.js'
 import { TYPES, BODIES, esc, uid, today, scoreWord, fmtScore, aromasFor, huesFor, bodyOf, inStock } from './wine.js'
 import { I } from './icons.js'
 
@@ -293,8 +293,10 @@ function wineForm(id) {
   const el = openSheet(`<form class="form" id="wf">
     <div class="t-top"><button type="button" class="icon-btn" data-close aria-label="Close">${I.close}</button><div class="serif t-title">${id ? 'Edit wine' : 'Add a bottle'}</div></div>
     <div class="finder full">
-      <div class="find-row"><input id="fq" type="search" placeholder="Search a wine to fill this in" autocomplete="off" enterkeyhint="search"><button type="button" class="btn small" id="fgo">Search</button></div>
-      <div class="find-row"><label class="btn ghost small">${I.upload} Scan label<input type="file" accept="image/*" capture="environment" id="fscan" hidden></label><button type="button" class="btn ghost small" id="fai">Fill the rest with AI</button></div>
+      <div class="find-row"><input id="fq" type="search" placeholder="Wine name, e.g. Jadot Beaujolais" autocomplete="off" enterkeyhint="search"><button type="button" class="btn small" id="fgo">Find on LCBO</button></div>
+      <p class="find-msg">Opens LCBO. Press and hold the bottle photo, tap <i>Copy image address</i>, then paste it below. Not at LCBO? <button type="button" class="link" id="fgoog">Search Google</button></p>
+      <label class="find-photo">Bottle photo link<span class="find-row"><input name="img" type="url" inputmode="url" placeholder="Paste the photo address" value="${esc(id ? (w.img || '') : '')}" autocomplete="off"><span class="pic-prev" id="picPrev"></span></span></label>
+      <div class="find-row"><label class="btn ghost small">${I.upload} Scan label<input type="file" accept="image/*" capture="environment" id="fscan" hidden></label><button type="button" class="btn ghost small" id="fai">Fill details with AI</button></div>
       <div id="fres" class="find-res"></div>
       <input type="hidden" name="note" value="">
     </div>
@@ -331,6 +333,8 @@ function wineForm(id) {
     if (id) Object.assign(w, clean, { u: Date.now() })
     else { tgt = { id: uid(), consumed: 0, rating: 0, added: today(), ...clean, u: Date.now() }; S.doc.wines.push(tgt) }
     if (d.note && !tgt.know?.n) tgt.know = { ...(tgt.know || {}), n: d.note }
+    const link = (d.img || '').trim()
+    if (/^https:\/\/\S+$/i.test(link)) { if (link !== tgt.img) { tgt.img = link; tgt.label = 0 } } else if (!link && id) delete tgt.img
     commit(); closeSheet(); refreshDetail(); render()
     toast(id ? 'Saved ✓' : 'Added to your cellar ✓')
   })
@@ -352,23 +356,21 @@ function wireFinder(el, w, id) {
     return n
   }
   form.elements.type.addEventListener('change', () => { form._typed = true })
-  const search = async () => {
-    const term = q.value.trim(); if (!term) return q.focus()
-    busy(true, 'Searching…')
-    try {
-      const list = await offSearch(term); busy(false)
-      if (!list.length) return res.innerHTML = `<p class="find-msg">No match found. Type the name below${aiKey() ? ', then tap <i>Fill the rest with AI</i>' : ''}.</p>`
-      res.innerHTML = list.map((p, i) => `<button type="button" class="find-hit" data-i="${i}">${p.thumb ? `<img src="${esc(p.thumb)}" alt="" referrerpolicy="no-referrer">` : '<span class="ph"></span>'}<span><b>${esc(p.name)}</b><small>${esc([p.producer, p.country].filter(Boolean).join(' · '))}</small></span></button>`).join('')
-        + '<p class="find-msg">From Open Food Facts. Not there? Type it in below.</p>'
-      res.onclick = ev => {
-        const b = ev.target.closest('.find-hit'); if (!b) return
-        const p = list[+b.dataset.i]
-        put({ name: p.name, producer: p.producer, country: p.country }, ['name', 'producer', 'country'])
-        res.innerHTML = `<p class="find-msg">Filled in ✓ ${aiKey() ? 'Tap <i>Fill the rest with AI</i> for grape, region and more.' : 'Check the details below.'}</p>`
-      }
-    } catch (e) { err(e.message) }
+  const term = () => q.value.trim() || [form.elements.producer.value, form.elements.name.value, form.elements.vintage.value].map(v => v.trim()).filter(Boolean).join(' ')
+  const go = site => {
+    const t = term(); if (!t) return q.focus()
+    if (!form.elements.name.value.trim()) put({ name: q.value.trim() })
+    const u = site === 'lcbo' ? `https://www.lcbo.com/en/catalogsearch/result/?q=${encodeURIComponent(t)}` : `https://www.google.com/search?tbm=isch&q=${encodeURIComponent(t + ' wine bottle')}`
+    window.open(u, '_blank', 'noopener')
   }
-  el.querySelector('#fgo').addEventListener('click', search)
+  const search = () => go('lcbo')
+  el.querySelector('#fgoog').addEventListener('click', () => go('google'))
+  const prev = el.querySelector('#picPrev'), imgIn = form.elements.img
+  const showPrev = () => {
+    const v = imgIn.value.trim()
+    prev.innerHTML = /^https:\/\/\S+$/i.test(v) ? `<img src="${esc(v)}" alt="" referrerpolicy="no-referrer" onerror="this.parentNode.innerHTML='<i>No photo at that link</i>'">` : ''
+  }
+  imgIn.addEventListener('input', showPrev); showPrev()
   q.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); search() } })
   const ai = async image => {
     if (!aiKey()) return err('To use AI, add your own AI key in Account (menu → Account). It stays on this phone.')
