@@ -7,5 +7,11 @@ rmSync('dist', { recursive: true, force: true })
 mkdirSync('dist', { recursive: true })
 cpSync('public', 'dist', { recursive: true })
 for (const f of ['dist/index.html', 'dist/sw.js']) writeFileSync(f, readFileSync(f, 'utf8').replaceAll('__V__', V))
+// MC_NOLOGIN=1 builds a version with sign-in switched off: everything is kept in the browser only.
+if (process.env.MC_NOLOGIN === '1') {
+  const f = 'dist/index.html'
+  writeFileSync(f, readFileSync(f, 'utf8').replace('<script type="module"', '<script>window.MC_DEMO=true;window.MC_NOLOGIN=true</script>\n<script type="module"'))
+  console.log('Sign-in is OFF in this build')
+}
 await build({ entryPoints: ['src/main.js'], bundle: true, minify: true, format: 'esm', target: 'es2020', outfile: 'dist/app.js', sourcemap: false })
 console.log('Built dist/ version', V)

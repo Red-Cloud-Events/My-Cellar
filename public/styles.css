@@ -3,14 +3,17 @@
   color-scheme: light;
   --sage: #434a38; --sage2: #525a44; --cream: #f5f5ee; --paper: #ecebe1; --ink: #161615; --mute: #6b6e5e; --dim: #9a9c8c;
   --accent: #b5401a; --rule: rgba(22, 22, 21, .85); --line: rgba(22, 22, 21, .14); --line2: rgba(22, 22, 21, .3);
-  --serif: 'Bodoni Moda', Didot, 'Bodoni 72', Georgia, serif;
-  --sans: 'Hanken Grotesk', 'Helvetica Neue', Arial, sans-serif;
+  /* Free stand-ins for the reference fonts: Domaine Display Condensed, Tiempos Text, Söhne, Söhne Mono */
+  --serif: 'Instrument Serif', 'Domaine Display Condensed', Didot, Georgia, serif;
+  --text: 'Source Serif 4', 'Tiempos Text', Georgia, serif;
+  --sans: Inter, 'Söhne', 'Helvetica Neue', Arial, sans-serif;
+  --mono: 'IBM Plex Mono', 'Söhne Mono', ui-monospace, Menlo, monospace;
   --safe-b: env(safe-area-inset-bottom, 0px); --safe-t: env(safe-area-inset-top, 0px);
   --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .1 0 0 0 0 .09 0 0 0 0 .02 0 0 0 .5 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent }
 html { background: var(--cream) }
-body { margin: 0; color: var(--ink); font: 15px/1.5 var(--sans); background: var(--cream); min-height: 100vh; -webkit-font-smoothing: antialiased }
+body { margin: 0; color: var(--ink); font: 16px/1.55 var(--text); background: var(--cream); min-height: 100vh; -webkit-font-smoothing: antialiased }
 body.locked { overflow: hidden }
 button { font: inherit; color: inherit }
 svg { width: 1em; height: 1em; flex: none }
@@ -36,7 +39,7 @@ h1, h2, h3 { margin: 0; font-weight: 400 }
 .hero-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px; font: 500 12px var(--sans); text-transform: uppercase; letter-spacing: .03em }
 .hero-bar > span { width: 44px; text-align: right }
 .title-center { font: 500 12px var(--sans); text-transform: uppercase; letter-spacing: .04em; text-align: center; flex: 1 }
-.giant { font: 400 clamp(64px, 21vw, 104px)/.88 var(--sans); text-transform: uppercase; letter-spacing: -.01em; margin: 10px 0 0 -4px }
+.giant { font: 400 clamp(76px, 25vw, 124px)/.85 var(--serif); text-transform: uppercase; letter-spacing: 0; margin: 10px 0 0 -4px }
 .menu-btn { width: 44px; height: 44px; border: 0; background: none; padding: 0; display: grid; place-items: center; cursor: pointer; flex: none; margin-left: -13px }
 .menu-btn i { width: 18px; height: 18px; border: 1.5px solid currentColor; border-radius: 50%; transition: transform .2s }
 .menu-btn:active i { transform: scale(.85) }
@@ -50,22 +53,22 @@ h1, h2, h3 { margin: 0; font-weight: 400 }
 .kicker { font: 500 11.5px var(--sans); letter-spacing: .05em; text-transform: uppercase; color: var(--ink); margin: 18px 0 4px }
 .kicker.crimson { color: var(--accent) } .kicker.gold, .kicker.amber, .kicker.plum { color: var(--ink) } .kicker.dim { color: var(--mute) }
 .band .kicker, .band .kicker.dim { color: var(--cream) }
-.eyebrow { font: 500 11px var(--sans); letter-spacing: .05em; text-transform: uppercase; color: var(--mute) }
+.eyebrow { font: 400 11px var(--mono); letter-spacing: .02em; text-transform: uppercase; color: var(--mute) }
 .eyebrow.spaced { letter-spacing: .22em }
 .bignum { font: 400 84px/.95 var(--serif); display: flex; align-items: baseline; gap: 10px; margin: 2px 0 6px; flex-wrap: wrap }
 .bignum span, .bignum small { font: 500 12px var(--sans); text-transform: uppercase; letter-spacing: .05em; color: inherit; align-self: flex-end; padding-bottom: 12px }
 .hero-split { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px }
 .side-num { text-align: right; padding-bottom: 14px }
 .side-num .mid { font: 400 30px/1 var(--serif) }
-.lead { text-align: center; margin: 14px 0 0; font: italic 400 18px var(--serif) }
+.lead { text-align: center; margin: 14px 0 0; font: italic 400 18px var(--text) }
 .lockup { text-align: center; line-height: .9; text-transform: uppercase }
-.lockup span { display: block; font: 400 52px var(--sans); letter-spacing: -.01em }
+.lockup span { display: block; font: 400 52px var(--serif); letter-spacing: -.01em }
 .lockup b { display: block; font: 400 62px var(--serif) }
 .brand-big { font: 400 46px var(--serif); text-transform: uppercase; text-align: center; margin-top: 30vh }
 .p { margin: 4px 0 0; font-size: 15px; line-height: 1.6 }
 .insight { margin: 12px 0 0; font-size: 14.5px; line-height: 1.55 }
 .insight b { font-weight: 600 }
-.sec { font: 400 clamp(44px, 13vw, 64px)/.9 var(--sans); text-transform: uppercase; margin: 44px 0 8px }
+.sec { font: 400 clamp(44px, 13vw, 64px)/.9 var(--serif); text-transform: uppercase; margin: 44px 0 8px }
 
 /* ---------- blocks: thin rules, no boxes ---------- */
 .card { display: block; background: none; border: 0; border-top: 1px solid var(--rule); border-radius: 0; padding: 16px 0 18px; margin: 0; width: 100%; text-align: left; color: inherit }
@@ -74,7 +77,7 @@ h1, h2, h3 { margin: 0; font-weight: 400 }
 .card-h .sv { color: var(--sage); text-transform: none; letter-spacing: 0; font-size: 12px }
 .cream { background: var(--paper); border-top: 0; padding: 18px 18px 16px; margin: 6px 0 14px }
 .cream-h { display: flex; align-items: center; justify-content: space-between; font: 500 11.5px var(--sans); letter-spacing: .05em; text-transform: uppercase; margin-bottom: 6px }
-.quote { font: italic 400 18px/1.45 var(--serif); margin: 6px 0 12px }
+.quote { font: italic 400 18px/1.45 var(--text); margin: 6px 0 12px }
 .quote.mine { font-size: 19px } .quote.dim { color: var(--mute) }
 .mini { border: 0; background: none; color: var(--ink); font-size: 17px; cursor: pointer; padding: 4px }
 .tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px }
@@ -107,7 +110,7 @@ h1, h2, h3 { margin: 0; font-weight: 400 }
 .slide-bottle .bottle-svg { height: 250px; width: auto; filter: drop-shadow(0 16px 22px rgba(0, 0, 0, .35)) }
 .slide-bottle .label-photo { max-height: 260px; max-width: 220px; background: #fff; box-shadow: 0 16px 30px rgba(0, 0, 0, .35) }
 .slide-info { padding: 18px 20px 0 }
-.slide-info h2 { font-size: 38px; line-height: 1.02; margin: 6px 0 6px }
+.slide-info h2 { font-size: 44px; line-height: 1; margin: 6px 0 6px }
 .sl-meta { font-size: 14px }
 .pager { display: flex; justify-content: center; gap: 6px; margin-top: 14px }
 .pager i { width: 6px; height: 6px; border-radius: 99px; border: 1px solid var(--ink); transition: .25s }
@@ -118,8 +121,8 @@ h1, h2, h3 { margin: 0; font-weight: 400 }
 .wbar .now { position: absolute; top: 6px; width: 13px; height: 13px; margin-left: -6.5px; border-radius: 50%; background: var(--ink) }
 .wbar .now span { position: absolute; bottom: 18px; left: 50%; transform: translateX(-50%); font: 500 11px var(--sans); text-transform: uppercase; letter-spacing: .04em; white-space: nowrap }
 .wbar .tick { position: absolute; top: 16px; width: 1px; height: 5px; background: var(--ink) }
-.wbar .tick span { position: absolute; top: 8px; left: 50%; transform: translateX(-50%); font-size: 11.5px; color: var(--mute) }
-.wfoot-txt { font-size: 12px; color: var(--mute); margin-top: 2px }
+.wbar .tick span { position: absolute; top: 8px; left: 50%; transform: translateX(-50%); font: 400 11px var(--mono); color: var(--mute) }
+.wfoot-txt { font: 400 11.5px var(--mono); color: var(--mute); margin-top: 2px }
 .empty-hero { text-align: center; padding: 60px 10px 30px }
 .empty-hero > svg { font-size: 40px }
 .empty-hero h2 { font: 400 34px var(--serif); margin: 10px 0 6px }
@@ -150,7 +153,7 @@ h1, h2, h3 { margin: 0; font-weight: 400 }
 .chips button.on { background: var(--ink); color: var(--cream) }
 .chip { display: inline-flex; gap: 6px; align-items: center; padding: 5px 12px; border-radius: 999px; border: 1px solid var(--rule); font-size: 13px }
 .chip i { font-style: normal; color: var(--mute) }
-.count { font: 500 11.5px var(--sans); text-transform: uppercase; letter-spacing: .04em; color: var(--mute); margin: 14px 0 6px }
+.count { font: 400 11px var(--mono); text-transform: uppercase; letter-spacing: .04em; color: var(--mute); margin: 14px 0 6px }
 .count a { color: var(--ink) }
 .list { border-bottom: 1px solid var(--rule) }
 .wcard { display: grid; grid-template-columns: 64px 1fr; gap: 14px; padding: 12px 0; border-top: 1px solid var(--rule); cursor: pointer }
@@ -159,11 +162,11 @@ h1, h2, h3 { margin: 0; font-weight: 400 }
 .thumb .bottle-svg { height: 70px; width: auto }
 .thumb .label-photo { max-width: 100%; max-height: 100%; object-fit: contain; background: #fff }
 .wbody { min-width: 0; display: flex; flex-direction: column; padding-top: 2px }
-.wbody h3 { font: 400 22px/1.1 var(--serif); margin: 4px 0 2px }
+.wbody h3 { font: 400 26px/1.05 var(--serif); margin: 4px 0 2px }
 .producer { font-size: 13px }
 .wfoot { display: flex; align-items: baseline; gap: 10px; margin-top: auto; padding-top: 6px }
 .wfoot .score { font: 400 24px/1 var(--serif); color: var(--accent) }
-.wfoot .word { margin-left: auto; font: italic 400 14px var(--serif); color: var(--mute) }
+.wfoot .word { margin-left: auto; font: italic 400 14px var(--text); color: var(--mute) }
 .dots { display: inline-flex; gap: 4px }
 .dots i { width: 8px; height: 8px; border-radius: 50%; border: 1px solid var(--ink) }
 .dots i.on { background: var(--ink) } .dots i.half { background: linear-gradient(90deg, var(--ink) 50%, transparent 50%) }
@@ -211,7 +214,7 @@ h1, h2, h3 { margin: 0; font-weight: 400 }
 .lthumb { width: 36px; height: 48px; background: var(--sage); display: grid; place-items: center; overflow: hidden; flex: none; padding: 3px }
 .lthumb .bottle-svg { height: 40px; width: auto } .lthumb .label-photo { max-width: 100%; max-height: 100%; object-fit: contain; background: #fff }
 .lmain { flex: 1; min-width: 0 }
-.lmain b { display: block; font: 400 18px/1.15 var(--serif); white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.lmain b { display: block; font: 400 21px/1.15 var(--serif); white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
 .lmain small { color: var(--mute); font-size: 12.5px }
 .lscore { flex: none; min-width: 36px; text-align: right; font: 400 24px/1 var(--serif); color: var(--accent) }
 .lscore.none { color: var(--dim) }
@@ -230,8 +233,8 @@ h1, h2, h3 { margin: 0; font-weight: 400 }
 .d-bottle .label-photo { max-height: 290px; max-width: 250px; background: #fff; box-shadow: 0 18px 34px rgba(0, 0, 0, .35) }
 .photo-btn { display: inline-flex; align-items: center; gap: 8px; margin-top: 14px; font: 500 11.5px var(--sans); text-transform: uppercase; letter-spacing: .04em; cursor: pointer; padding: 7px 16px; border-radius: 99px; border: 1px solid var(--cream); color: var(--cream) }
 .d-head { text-align: center; padding: 18px 20px 10px }
-.d-head h1 { font: 400 40px/1.04 var(--serif); margin: 10px 0 4px }
-.d-sub { font: italic 400 18px var(--serif) }
+.d-head h1 { font: 400 48px/1 var(--serif); margin: 10px 0 4px }
+.d-sub { font: italic 400 18px var(--text) }
 .score-big { display: flex; align-items: baseline; gap: 12px; margin: 0 0 8px }
 .score-big b { font: 400 64px/1 var(--serif); color: var(--accent) }
 .score-big span { font: 500 12px var(--sans); text-transform: uppercase; letter-spacing: .05em }
@@ -241,7 +244,7 @@ h1, h2, h3 { margin: 0; font-weight: 400 }
 .facts span { font: 500 11px var(--sans); letter-spacing: .05em; text-transform: uppercase }
 .facts b { font-weight: 400; font-size: 14px; text-align: right }
 .trow { padding: 10px 0; border-top: 1px solid var(--line) }
-.trow small { color: var(--mute) } .trow p { margin: 6px 0 0; font: italic 16px var(--serif) }
+.trow small { color: var(--mute) } .trow p { margin: 6px 0 0; font: italic 16px var(--text) }
 .d-actions { position: fixed; left: 0; right: 0; bottom: 0; z-index: 4; display: flex; gap: 10px; padding: 14px 18px calc(14px + var(--safe-b)); max-width: 560px; margin: 0 auto;
   background: linear-gradient(rgba(245, 245, 238, 0), var(--cream) 35%) }
 .d-actions .btn { padding: 15px 20px }
@@ -253,17 +256,17 @@ h1, h2, h3 { margin: 0; font-weight: 400 }
 .rng::-moz-range-progress { height: 3px; background: var(--accent) }
 .rng::-webkit-slider-thumb { -webkit-appearance: none; width: 22px; height: 22px; margin-top: -9.5px; border-radius: 50%; background: var(--accent); border: 1px solid var(--ink) }
 .rng::-moz-range-thumb { width: 20px; height: 20px; border-radius: 50%; background: var(--accent); border: 1px solid var(--ink) }
-.rng-l { display: flex; justify-content: space-between; font-size: 11.5px; color: var(--mute); margin-top: 2px }
+.rng-l { display: flex; justify-content: space-between; font: 400 11px var(--mono); color: var(--mute); margin-top: 2px }
 
 /* tasting session */
 .taste-sheet { background: var(--paper) }
 .taste { padding: 0 22px }
 .t-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: calc(12px + var(--safe-t)) 0 10px; grid-column: 1 / -1 }
 .t-step { text-align: right } .t-step .kicker { margin: 0; color: var(--mute) }
-.t-title { font: 400 clamp(32px, 9vw, 44px)/.95 var(--sans); text-transform: uppercase }
+.t-title { font: 400 clamp(32px, 9vw, 44px)/.95 var(--serif); text-transform: uppercase }
 .prog { height: 1px; background: var(--line2); margin: 6px 0 18px }
 .prog i { display: block; height: 2px; margin-top: -.5px; background: var(--ink); transition: width .3s }
-.t-wine { text-align: center; font: italic 400 20px var(--serif); margin-bottom: 8px }
+.t-wine { text-align: center; font: italic 400 20px var(--text); margin-bottom: 8px }
 .t-wine small { display: block; font: 13px var(--sans); font-style: normal; color: var(--mute) }
 .hue-row { display: flex; align-items: center; justify-content: center; gap: 22px; margin: 22px 0 }
 .hue-row span { font: 500 11px var(--sans); letter-spacing: .05em; text-transform: uppercase; width: 70px }
@@ -272,13 +275,13 @@ h1, h2, h3 { margin: 0; font-weight: 400 }
 .swatches button { border: 1px solid var(--line2); background: none; border-radius: 999px; padding: 8px 4px; cursor: pointer; font-size: 11.5px; display: grid; justify-items: center; gap: 5px }
 .swatches button i { width: 24px; height: 24px; border-radius: 50%; background: var(--h) }
 .swatches button.on { border-color: var(--ink); background: var(--cream) }
-.hint { text-align: center; font: italic 16px var(--serif); color: var(--mute); margin: 22px 0 }
+.hint { text-align: center; font: italic 16px var(--text); color: var(--mute); margin: 22px 0 }
 .inline-add { display: flex; gap: 8px; margin-top: 8px }
 .inline-add input { flex: 1; margin: 0 }
 .pal { margin: 20px 0 }
 .pal-l { display: flex; justify-content: space-between; font: 500 11px var(--sans); letter-spacing: .05em; text-transform: uppercase; color: var(--mute) }
 .pal-l b { color: var(--ink); font-weight: 600 }
-.cream-in { background: var(--cream) !important; border: 1px solid var(--ink) !important; font: italic 17px var(--serif) !important; border-radius: 0 !important; padding: 14px !important }
+.cream-in { background: var(--cream) !important; border: 1px solid var(--ink) !important; font: italic 17px var(--text) !important; border-radius: 0 !important; padding: 14px !important }
 .date-l { display: block; margin-top: 14px; font: 500 11px var(--sans); text-transform: uppercase; letter-spacing: .05em }
 .t-nav { position: sticky; bottom: 0; display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 18px 0 calc(16px + var(--safe-b)); background: linear-gradient(rgba(236, 235, 225, 0), var(--paper) 30%); margin-top: 20px }
 
@@ -309,7 +312,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent) }
 .menu-brand { font: 500 12px var(--sans); text-transform: uppercase; letter-spacing: .04em }
 .menu .t-top > span:last-child { width: 44px }
 .menu-links { display: grid; justify-items: start; margin-top: 8vh }
-.menu-links button { border: 0; background: none; padding: 0; cursor: pointer; color: var(--cream); font: 400 clamp(52px, 15vw, 76px)/1 var(--sans); text-transform: uppercase; letter-spacing: -.01em; text-align: left }
+.menu-links button { border: 0; background: none; padding: 0; cursor: pointer; color: var(--cream); font: 400 clamp(52px, 15vw, 76px)/1 var(--serif); text-transform: uppercase; letter-spacing: -.01em; text-align: left }
 .menu-links button.on { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 8px }
 .menu-links button.soft { opacity: .55; font-size: clamp(36px, 10vw, 52px) }
 .menu-links button.soft:nth-of-type(4) { margin-top: 18px }
@@ -321,7 +324,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent) }
 .auth-band .lockup span { font-size: 60px } .auth-band .lockup b { font-size: 72px }
 .auth .demo-note { margin: 18px 20px 0 }
 .auth-card { width: 100%; max-width: 400px; padding: 24px 22px 0; display: grid; gap: 16px }
-.auth-card h2 { font: 400 40px/.95 var(--sans); text-transform: uppercase; text-align: left }
+.auth-card h2 { font: 400 40px/.95 var(--serif); text-transform: uppercase; text-align: left }
 .auth-card label { font: 500 11px var(--sans); letter-spacing: .05em; text-transform: uppercase }
 .auth-msg { font-size: 13.5px; color: var(--sage) } .auth-msg:empty { display: none } .auth-msg.bad { color: var(--accent) }
 .auth-links { display: flex; justify-content: space-between; font: 500 11.5px var(--sans); text-transform: uppercase; letter-spacing: .04em }
@@ -336,7 +339,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent) }
 .fab { width: 50px; height: 50px; border-radius: 50%; border: 0; background: var(--ink); color: var(--cream); display: grid; place-items: center; font-size: 22px; cursor: pointer; flex: none }
 .fab:active { transform: scale(.94) }
 
-.sync { text-align: center; font-size: 11.5px; color: var(--mute); margin: 30px 0 0 }
+.sync { text-align: center; font: 400 11px var(--mono); color: var(--mute); margin: 30px 0 0 }
 .sync.error { color: var(--accent) }
 .toast { position: fixed; left: 50%; bottom: calc(86px + var(--safe-b)); transform: translate(-50%, 20px); z-index: 80; padding: 10px 18px; border-radius: 999px; background: var(--ink); color: var(--cream); font: 500 12.5px var(--sans); opacity: 0; pointer-events: none; transition: .25s; max-width: calc(100% - 40px); text-align: center }
 .toast.show { opacity: 1; transform: translate(-50%, 0) } .toast.bad { background: var(--accent) }

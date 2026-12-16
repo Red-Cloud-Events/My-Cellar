@@ -40,7 +40,7 @@ function toast(msg, bad) {
 
 // ---------- sync status ----------
 function statusText() {
-  return { syncing: 'Syncing…', saving: 'Saving…', synced: 'Saved to your account', offline: 'Offline: saved on this device', error: 'Not saved yet: ' + S.error, signedout: 'Signed out', demo: 'Preview: saved in this browser only' }[S.status] || ''
+  return { syncing: 'Syncing…', saving: 'Saving…', synced: 'Saved to your account', offline: 'Offline: saved on this device', error: 'Not saved yet: ' + S.error, signedout: 'Signed out', demo: window.MC_NOLOGIN ? 'Saved on this device only' : 'Preview: saved in this browser only' }[S.status] || ''
 }
 let lastStatus = ''
 onChange(() => {
@@ -362,7 +362,7 @@ function settingsSheet() {
     <button class="btn ghost full left" data-act="export">${I.download} Download a backup</button>
     <label class="btn ghost full left">${I.upload} Restore from a backup<input type="file" accept=".json,application/json" id="restore" hidden></label>
     <div class="card full tip"><b>Use it like an app</b><small>iPhone: open in Safari, tap Share, then <i>Add to Home Screen</i>. Android: Chrome menu, then <i>Install app</i>.</small></div>
-    <button class="btn ghost full left danger" data-act="logout">${I.out} Sign out</button></div>`, 'form-sheet')
+    ${window.MC_NOLOGIN ? '' : `<button class="btn ghost full left danger" data-act="logout">${I.out} Sign out</button>`}</div>`, 'form-sheet')
   el.querySelector('#profile').addEventListener('change', e => { S.doc.profile = e.target.value.trim(); commit(); toast('Saved ✓') })
   el.querySelector('#heroPick').addEventListener('change', async e => {
     const f = e.target.files[0]; if (!f) return
@@ -485,6 +485,7 @@ async function start() {
 
 ;(async function boot() {
   if (DEMO) {
+    if (window.MC_NOLOGIN) { user = { id: 'demo', email: 'Sign-in is off' }; return start() }
     let em = null; try { em = localStorage.getItem('mc-demo-user') } catch { }
     if (em) { user = { id: 'demo', email: em }; start() } else authView()
     return
