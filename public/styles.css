@@ -848,3 +848,18 @@ svg:has(.rg.on) .rg:not(.on) { opacity: .4 }
 .dn-tl.l .dn-now b { left: -1px; transform: none }
 .dn-tl.r .dn-now b { left: auto; right: -1px; transform: none }
 .dn-tl { margin-top: 30px }
+
+/* ---------- Bottle photo: automatic find ---------- */
+.pic-finding { display: flex; align-items: center; justify-content: center; gap: 10px; margin-top: 14px; font: italic 400 15px var(--text); color: var(--mute) }
+.dots3 { display: inline-flex; gap: 4px }
+.dots3 i { width: 5px; height: 5px; border-radius: 50%; background: var(--sage); animation: mc-dot 1.2s var(--ease-glide) infinite }
+.dots3 i:nth-child(2) { animation-delay: .15s } .dots3 i:nth-child(3) { animation-delay: .3s }
+@keyframes mc-dot { 0%, 100% { opacity: .25 } 50% { opacity: 1 } }
+.pic-note { display: block; margin: 12px auto 0; background: none; border: 0; cursor: pointer; font: 500 10.5px var(--sans); letter-spacing: .1em; text-transform: uppercase; color: var(--mute) }
+.pic-note u { margin-left: 10px; color: var(--sage); text-underline-offset: 3px }
+.pf-prev { height: 260px; display: grid; place-items: center; background: var(--cream); border-radius: 16px }
+.pf-prev img, .pf-prev svg { max-height: 230px; max-width: 70% }
+.pf-acts { display: grid; gap: 8px; margin-top: 6px }
+.mp-row.busy { opacity: .6 }
+@media (prefers-reduced-motion: reduce) { .dots3 i { animation: none; opacity: .6 } }
+.pf-acts label.btn { justify-content: center; display: flex; align-items: center; gap: 8px }

@@ -176,3 +176,30 @@ export async function aiVintages(regions, years) {
     years: (r.years || []).filter(y => years.includes(y.year)).map(y => ({ year: y.year, score: Math.max(0, Math.min(5, Math.round(y.score) || 0)), note: clean(y.note) })),
   }))
 }
+
+// ---------- Bottle photo ----------
+// Finds the wine's own product page (LCBO first) and takes the packshot image from it.
+const PIC = {
+  type: 'object', additionalProperties: false, required: ['found', 'image', 'page', 'source', 'match'],
+  properties: {
+    found: { type: 'boolean', description: 'true only if you found a real photo of this bottle on a product page' },
+    image: { type: 'string', description: 'direct https address of the image file itself (as in the page og:image or product gallery), not the page address' },
+    page: { type: 'string', description: 'the product page it came from' },
+    source: { type: 'string', description: 'short shop or site name, e.g. LCBO, SAQ, the winery' },
+    match: { type: 'string', enum: ['exact', 'other vintage', 'similar'], description: 'exact = same wine and vintage; other vintage = same wine, different year' },
+  },
+}
+const PIC_PROMPT = `You find a clean product photo of one wine bottle for a cellar app. Work in this order and stop as soon as you have one:
+1. LCBO (lcbo.com): search for the wine, open its product page with web_fetch, and take the main product image (the og:image or the gallery image on www.lcbo.com/media/...).
+2. SAQ (saq.com), then the winery's own website, then another large wine shop.
+The photo must be the bottle itself on a plain or white background (a packshot), not a lifestyle photo, label close-up or logo. The producer and wine name must match; prefer the same vintage.
+Only return an image address you actually saw in a fetched page or search result; never guess or build one. If you find nothing suitable, set found to false. Your final answer is only the JSON.`
+
+export async function aiPhoto(w, avoid = '') {
+  const text = `Wine: ${[w.producer, w.name, w.vintage].filter(Boolean).join(' ')}. Type: ${w.type || '?'}. Grape: ${w.grape || '?'}. Region: ${[w.region, w.country].filter(Boolean).join(', ') || '?'}.${w.lcbo ? ' LCBO item number: ' + w.lcbo : ''}${avoid ? `\nThe owner said this photo is wrong, find a different one: ${avoid}` : ''}`
+  const d = await ask({ system: PIC_PROMPT, content: [{ type: 'text', text }], schema: PIC, effort: 'low',
+    tools: [{ type: 'web_search_20260318', name: 'web_search', max_uses: 4 }, { type: 'web_fetch_20260318', name: 'web_fetch', max_uses: 4 }] })
+  const url = clean(d.image)
+  if (!d.found || !/^https:\/\/[^\s"<>]+$/i.test(url)) return null
+  return { img: url, src: clean(d.source).slice(0, 30), page: /^https:\/\/[^\s"<>]+$/i.test(clean(d.page)) ? clean(d.page) : '', match: d.match }
+}

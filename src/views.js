@@ -521,7 +521,7 @@ export function bestWindow(r) {
 }
 
 // ---------- Bottle detail ----------
-export function detailView(w, doc, writing = false) {
+export function detailView(w, doc, writing = false, finding = false) {
   const r = readiness(w), k = w.know || {}, H = headline(w)
   const last = (w.tastings || []).slice(-1)[0]
   const facts = [
@@ -534,8 +534,9 @@ export function detailView(w, doc, writing = false) {
     <div class="d-top"><button class="icon-btn" data-close aria-label="Back">${I.back}</button><button class="icon-btn" data-edit="${esc(w.id)}" aria-label="Edit wine">${I.edit}</button></div>
     <div class="d-hero pic-hero">
       <div class="d-bottle">${pic(w, 'huge')}</div>
-      ${w.label || w.img ? '' : `<div class="photo-acts">
+      ${finding ? '<div class="pic-finding"><span class="dots3"><i></i><i></i><i></i></span>Finding the bottle photo…</div>' : w.label || w.img ? `<button class="pic-note" data-picfix="${esc(w.id)}">${w.img && w.pic?.src ? `Photo · ${esc(w.pic.src)}${w.pic.match && w.pic.match !== 'exact' ? ' · ' + esc(w.pic.match) : ''}` : 'Photo'}<u>Change</u></button>` : `<div class="photo-acts">
         <label class="photo-btn">${I.camera}<span>Add photo</span><input type="file" accept="image/*" data-photo="${esc(w.id)}" hidden></label>
+        <button class="photo-btn" data-picfind="${esc(w.id)}">Find it for me</button>
         <button class="photo-btn" data-imglink="${esc(w.id)}">Paste photo link</button>
       </div>`}
     </div>

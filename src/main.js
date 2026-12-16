@@ -3,9 +3,9 @@ import {
   requestPasswordRecovery, updateUser, MissingIdentityError,
 } from '@netlify/identity'
 import { S, DEMO, onChange, loadLocal, clearLocal, pull, commit, setOwner, uploadLabel, deleteLabel, shrinkImage } from './store.js'
-import { nextView, nextBody, nextOrder, cellarView, tastedView, detailView, homeView, avatar, AVATARS, topRegions, VINT_YEARS, vintageChart, homeMap, regionPoints, regionPanel, regionChips, FKEYS, fval, scene, photoLinks } from './views.js'
+import { nextView, nextBody, nextOrder, cellarView, tastedView, detailView, homeView, avatar, AVATARS, topRegions, VINT_YEARS, vintageChart, homeMap, regionPoints, regionPanel, regionChips, FKEYS, fval, scene, photoLinks, pic } from './views.js'
 import { importHandover } from './importer.js'
-import { aiFill, aiKey, AI_KEY, aiDeepen, aiStyle, aiVintages } from './lookup.js'
+import { aiFill, aiKey, AI_KEY, aiDeepen, aiStyle, aiVintages, aiPhoto } from './lookup.js'
 import { mountRegionMap } from './regionmap.js'
 import { reveal, countUp, pills, flipCapture, flipPlay, barCapture, barPlay, zoomSvg, scrollChrome, softImages, swipeToClose, reduced } from './motion.js'
 import { TYPES, BODIES, esc, uid, today, scoreWord, fmtScore, aromasFor, aromaGroups, huesFor, hueAt, DEPTH, NOSE_INT, DEVELOP, TANNIN_FEEL, READY, PALATE, palWord, bodyOf, inStock } from './wine.js'
@@ -263,7 +263,7 @@ function refreshDetail() {
     const w = W(top.el.dataset.id)
     if (!w) return closeSheet()
     const sc = top.el.scrollTop
-    top.el.querySelector('.sheet-in').innerHTML = detailView(w, S.doc, isWriting(w.id))
+    top.el.querySelector('.sheet-in').innerHTML = detailView(w, S.doc, isWriting(w.id), isFinding(w.id))
     top.el.scrollTop = sc
     wireScore(top.el, w); wireRegion(top.el, w); softImages(top.el)
   }
@@ -272,7 +272,7 @@ function refreshDetail() {
 function openDetail(id) {
   const w = W(id); if (!w) return
   autoNotes(w)
-  const el = openSheet(detailView(w, S.doc, isWriting(id)), 'detail-sheet', el => { wireScore(el, w); wireRegion(el, w) })
+  const el = openSheet(detailView(w, S.doc, isWriting(id), isFinding(id)), 'detail-sheet', el => { wireScore(el, w); wireRegion(el, w) })
   el.dataset.id = id
 }
 function wireRegion(el, w) { const b = el.querySelector('[data-regmap]'); if (b) mountRegionMap(b, w) }
@@ -281,7 +281,32 @@ function wireRegion(el, w) { const b = el.querySelector('[data-regmap]'); if (b)
 // when a bottle is added, consumed, or first opened, then kept with the bottle.
 const writing = new Set(), tried = new Set()
 export const isWriting = id => writing.has(id)
+// Bottle photo: found automatically online (LCBO first) when there is none; checked to load before it is kept.
+const finding = new Set()
+export const isFinding = id => finding.has(id)
+const imgOk = url => new Promise(ok => {
+  const i = new Image(), t = setTimeout(() => ok(false), 15000)
+  i.referrerPolicy = 'no-referrer'
+  i.onload = () => { clearTimeout(t); ok(i.naturalWidth >= 150 && i.naturalHeight >= 150) }
+  i.onerror = () => { clearTimeout(t); ok(false) }
+  i.src = url
+})
+function autoPhoto(w, force = false) {
+  if (!w || !aiKey() || finding.has(w.id)) return Promise.resolve(false)
+  if (!force && (w.label || w.img || (w.picTry && Date.now() - w.picTry < 7 * 864e5))) return Promise.resolve(false)
+  finding.add(w.id); refreshDetail()
+  const old = w.img
+  return aiPhoto(w, force ? old : '')
+    .then(async d => {
+      if (d && d.img !== old && await imgOk(d.img)) { w.img = d.img; w.label = 0; w.pic = { src: d.src, page: d.page, match: d.match }; return true }
+      return false
+    })
+    .catch(e => { console.warn('photo', e.message); return false })
+    .finally(() => { finding.delete(w.id); w.picTry = Date.now(); w.u = Date.now(); commit(); refreshDetail(); render() })
+}
+
 function autoNotes(w) {
+  if (w && !w.label && !w.img) autoPhoto(w)
   if (!w || w.know?.m || !aiKey() || writing.has(w.id) || tried.has(w.id)) return
   writing.add(w.id); tried.add(w.id)
   aiDeepen(w, S.doc.wines, S.doc.profile || '')
@@ -546,12 +571,27 @@ function notesForm(id) {
 function missingPicsSheet() {
   const ws = S.doc.wines.filter(w => !w.label && !w.img)
   const el = openSheet(`<div class="form"><div class="t-top"><button class="icon-btn" data-close aria-label="Close">${I.close}</button><div class="serif t-title">Missing photos</div></div>
-    <p class="full p small muted">For each bottle: tap <b>LCBO</b>, press and hold the bottle photo, tap <i>Copy image address</i>, come back and paste it in the box. It saves by itself.</p>
+    ${ws.length ? `<button class="btn full" id="mpAuto">Find them all for me</button><p class="full p small muted center" id="mpState"></p>` : ''}
+    <p class="full p small muted">Or by hand: tap <b>LCBO</b>, press and hold the bottle photo, tap <i>Copy image address</i>, come back and paste it in the box. It saves by itself.</p>
     ${ws.length ? ws.map(w => `<div class="full mp-row" data-id="${esc(w.id)}">
       <div class="mp-top"><span class="mp-name"><b>${esc(w.name)}</b><small>${esc([w.producer, w.vintage].filter(Boolean).join(', '))}</small></span>
         ${photoLinks(w).map(([n, u]) => `<a class="btn ghost small" href="${u}" target="_blank" rel="noopener">${n}</a>`).join('')}</div>
       <div class="find-row"><input type="url" inputmode="url" placeholder="Paste the photo address" autocomplete="off"><span class="pic-prev"></span></div></div>`).join('')
     : '<p class="full p">Every bottle has a photo ✓</p>'}</div>`, 'form-sheet')
+  el.querySelector('#mpAuto')?.addEventListener('click', async e => {
+    if (!aiKey()) return toast('Add your AI key in the menu first.', true)
+    const b = e.currentTarget, state = el.querySelector('#mpState'); b.disabled = true
+    let found = 0, n = 0
+    for (const w of ws) {
+      if (!el.isConnected) break
+      const row = el.querySelector(`.mp-row[data-id="${w.id}"]`)
+      state.textContent = `Looking for ${w.name}… (${++n} of ${ws.length})`; row?.classList.add('busy')
+      const ok = await autoPhoto(w, true)
+      row?.classList.remove('busy')
+      if (ok) { found++; row?.classList.add('done'); const pv = row?.querySelector('.pic-prev'); if (pv) pv.innerHTML = pic(w) }
+    }
+    state.textContent = `Found ${found} of ${ws.length}. Paste the rest by hand.`; b.disabled = false
+  })
   el.querySelectorAll('.mp-row input').forEach(inp => inp.addEventListener('input', () => {
     const row = inp.closest('.mp-row'), prev = row.querySelector('.pic-prev'), v = inp.value.trim()
     if (!/^https:\/\/\S+$/i.test(v)) { prev.innerHTML = ''; return }
@@ -560,6 +600,29 @@ function missingPicsSheet() {
     img.onerror = () => { prev.innerHTML = '<i>No photo there</i>' }
     img.src = v
   }))
+}
+
+function findPhotoNow(id) {
+  const w = W(id); if (!w) return
+  if (!aiKey()) return toast('Add your AI key in the menu first, or paste a photo link.', true)
+  autoPhoto(w, true).then(ok => toast(ok ? 'Photo found ✓' : 'No clean photo found. Paste a link or upload one.', !ok))
+}
+// Wrong photo? Look again, paste a link, upload, or remove.
+function picFixSheet(id) {
+  const w = W(id); if (!w) return
+  const el = openSheet(`<div class="form"><div class="t-top"><button class="icon-btn" data-close aria-label="Close">${I.close}</button><div class="serif t-title">Bottle photo</div></div>
+    <div class="full pf-prev pic-box">${pic(w)}</div>
+    ${w.pic?.page ? `<p class="full p small muted center">Found on <a href="${esc(w.pic.page)}" target="_blank" rel="noopener">${esc(w.pic.src || 'the web')}</a>${w.pic.match && w.pic.match !== 'exact' ? ` (${esc(w.pic.match)})` : ''}</p>` : ''}
+    <div class="full pf-acts">
+      <button class="btn ghost full" id="pfAgain">Find another photo</button>
+      <button class="btn ghost full" id="pfLink">Paste a photo link</button>
+      <label class="btn ghost full">${I.camera} Upload your own<input type="file" accept="image/*" data-photo="${esc(w.id)}" hidden></label>
+      <button class="btn ghost full" id="pfDel">Remove photo</button>
+    </div></div>`, 'form-sheet')
+  el.querySelector('#pfAgain').addEventListener('click', () => { closeSheet(); findPhotoNow(id) })
+  el.querySelector('#pfLink').addEventListener('click', () => { closeSheet(); photoLinkSheet(id) })
+  el.querySelector('#pfDel').addEventListener('click', () => { if (w.label) deleteLabel(id).catch(() => {}); w.label = 0; delete w.img; delete w.pic; w.picTry = Date.now(); w.u = Date.now(); commit(); closeSheet(); refreshDetail(); render(); toast('Photo removed') })
+  el.querySelector('[data-photo]').addEventListener('change', () => setTimeout(() => closeSheet(), 50))
 }
 
 function photoLinkSheet(id) {
@@ -579,7 +642,7 @@ function photoLinkSheet(id) {
     const test = new Image()
     test.referrerPolicy = 'no-referrer'
     test.onload = () => {
-      w.img = v; w.u = Date.now()
+      w.img = v; w.u = Date.now(); delete w.pic
       w.label = 0
       commit(); closeSheet(); refreshDetail(); render(); toast('Photo added ✓')
     }
@@ -720,6 +783,8 @@ document.addEventListener('click', e => {
   const gt = t.closest('[data-goto]'); if (gt) { closeAll(); return goTab(gt.dataset.goto) }
   const rg = t.closest('[data-reg]'); if (rg) return pickRegion(rg.dataset.reg)
   const il = t.closest('[data-imglink]'); if (il) return photoLinkSheet(il.dataset.imglink)
+  const pf = t.closest('[data-picfind]'); if (pf) return findPhotoNow(pf.dataset.picfind)
+  const px = t.closest('[data-picfix]'); if (px) return picFixSheet(px.dataset.picfix)
   const ab = t.closest('[data-addbottle]'); if (ab) {
     const w = W(ab.dataset.addbottle); w.qty = (w.qty || 0) + 1; w.u = Date.now(); commit(); refreshDetail(); render(); [...(stack[stack.length - 1]?.el.querySelectorAll('.facts div') || [])].find(d => d.firstElementChild?.textContent === 'In stock')?.querySelector('b')?.classList.add('bump'); return toast(`${w.qty} in your cellar ✓`)
   }
@@ -766,7 +831,7 @@ document.addEventListener('change', async e => {
   try {
     toast('Uploading photo…')
     await uploadLabel(id, await shrinkImage(f))
-    w.label = 1; w.u = Date.now(); commit(); refreshDetail(); render(); toast('Photo saved ✓')
+    w.label = 1; delete w.img; delete w.pic; w.u = Date.now(); commit(); refreshDetail(); render(); toast('Photo saved ✓')
   } catch (err) { toast('Photo not saved: ' + err.message, true) }
 })
 
