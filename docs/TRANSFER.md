@@ -30,3 +30,7 @@ Takes about 10 minutes. None of your wine data is in the old Netlify project, so
 ## 5. Tidy up the old one
 In the other Netlify account, delete the project **my-cellar-wine**
 (Project configuration → General → Delete project). It holds none of your data.
+
+## Sign-in is switched off for now
+
+`netlify.toml` has `MC_NOLOGIN = "1"`, so the site opens straight into the app and keeps everything in that browser only (no cloud sync). To switch sign-in and syncing back on, delete the `[build.environment]` lines from `netlify.toml` and redeploy. Before you do, use **Account → Download a backup** so you can restore your cellar after signing in.
