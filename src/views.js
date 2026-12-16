@@ -4,11 +4,12 @@ import {
   spanText, scoreWord, fmtScore, dots, MONTHS, fmtDate, bottleSvg,
 } from './wine.js'
 import { REG, CEN, mapSvg, inMap } from './map.js'
-import { labelUrl, labelBust } from './store.js'
+import { labelUrl, labelBust, DEMO } from './store.js'
+const labelSrc = id => DEMO ? labelUrl(id) : `${labelUrl(id)}?v=${labelBust(id)}`
 import { I } from './icons.js'
 
 export const thumb = (w, cls = '') => w.label
-  ? `<img class="label-photo ${cls}" src="${labelUrl(w.id)}?v=${labelBust(w.id)}" alt="${esc(w.name)} label" loading="lazy" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'svg-fallback'}))">`
+  ? `<img class="label-photo ${cls}" src="${labelSrc(w.id)}" alt="${esc(w.name)} label" loading="lazy" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'svg-fallback'}))">`
   : bottleSvg(w, cls)
 
 const plural = (n, a, b = a + 's') => `${n} ${n === 1 ? a : b}`

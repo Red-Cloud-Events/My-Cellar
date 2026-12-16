@@ -2,6 +2,8 @@
 // private cloud document (/api/cellar) with a simple "who saved last" check.
 import { refreshSession } from '@netlify/identity'
 
+// Preview mode: fake sign-in, everything stays in this browser (no cloud).
+export const DEMO = !!(window.MC_DEMO || new URLSearchParams(location.search).has('demo'))
 const LS_DOC = 'mc-doc', LS_ETAG = 'mc-etag', LS_DIRTY = 'mc-dirty', LS_OWNER = 'mc-owner'
 const empty = () => ({ v: 2, wines: [], deleted: [], currency: 'C$', profile: '', u: 0 })
 
@@ -48,6 +50,7 @@ export function merge(a, b) {
 }
 
 async function api(method, body, etag) {
+  if (DEMO) return { status: 200, data: method === 'GET' ? { doc: null, etag: null } : { etag: 'local' } }
   try { await refreshSession() } catch { /* offline */ }
   const headers = { 'content-type': 'application/json' }
   if (etag) headers['if-match'] = etag
@@ -60,6 +63,7 @@ function setStatus(status, error = '') { S.status = status; S.error = error; emi
 
 // Pull the cloud copy and combine it with anything unsaved here.
 export async function pull() {
+  if (DEMO) { S.dirty = false; saveLocal(); return setStatus('demo') }
   setStatus('syncing')
   try {
     const { status, data } = await api('GET')
@@ -81,6 +85,7 @@ export async function pull() {
 
 let pushing = null, again = false
 export async function push() {
+  if (DEMO) { S.dirty = false; saveLocal(); return setStatus('demo') }
   if (pushing) { again = true; return pushing }
   pushing = (async () => {
     setStatus('saving')
@@ -124,14 +129,18 @@ window.addEventListener('online', () => { if (S.dirty) push() })
 
 // ---- Label photos ----
 const labelCache = new Map()
-export const labelUrl = id => `/api/labels/${encodeURIComponent(id)}`
+const demoLabel = id => { try { return localStorage.getItem('mc-label-' + id) || window.MC_SEED?.labels?.[id] || '' } catch { return window.MC_SEED?.labels?.[id] || '' } }
+export const labelUrl = id => DEMO ? demoLabel(id) : `/api/labels/${encodeURIComponent(id)}`
+const toDataUrl = blob => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(blob) })
 export async function uploadLabel(id, blob) {
+  if (DEMO) { localStorage.setItem('mc-label-' + id, await toDataUrl(blob)); labelCache.set(id, Date.now()); return }
   try { await refreshSession() } catch { }
   const res = await fetch(labelUrl(id), { method: 'PUT', headers: { 'content-type': blob.type || 'image/jpeg' }, body: blob, credentials: 'same-origin' })
   if (!res.ok) throw new Error((await res.text()) || 'Upload failed')
   labelCache.set(id, Date.now())
 }
 export async function deleteLabel(id) {
+  if (DEMO) { localStorage.removeItem('mc-label-' + id); return }
   await fetch(labelUrl(id), { method: 'DELETE', credentials: 'same-origin' })
   labelCache.delete(id)
 }

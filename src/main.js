@@ -2,7 +2,7 @@ import {
   getUser, login, logout, signup, handleAuthCallback, acceptInvite,
   requestPasswordRecovery, updateUser, MissingIdentityError,
 } from '@netlify/identity'
-import { S, onChange, loadLocal, clearLocal, pull, commit, setOwner, uploadLabel, deleteLabel, shrinkImage } from './store.js'
+import { S, DEMO, onChange, loadLocal, clearLocal, pull, commit, setOwner, uploadLabel, deleteLabel, shrinkImage } from './store.js'
 import { nextView, nextBody, nextOrder, cellarView, tastedView, detailView, FKEYS, fval } from './views.js'
 import { importHandover } from './importer.js'
 import { TYPES, BODIES, esc, uid, today, scoreWord, fmtScore, aromasFor, huesFor, bodyOf, inStock } from './wine.js'
@@ -13,6 +13,20 @@ const app = $('#app')
 const ui = { tab: 'next', status: 'in', type: '', q: '', country: '', region: '', grape: '', body: '', sort: 'added', group: '', taste: 'country', nextIdx: 0 }
 let user = null
 const W = id => S.doc.wines.find(w => w.id === id)
+
+// ---------- in-app confirm (browser pop-ups are blocked in some viewers) ----------
+function ask(title, text, yes = 'OK') {
+  return new Promise(done => {
+    const el = document.createElement('div')
+    el.className = 'ask'
+    el.innerHTML = `<div class="ask-box" role="dialog" aria-modal="true"><h3 class="serif">${esc(title)}</h3><p>${esc(text)}</p>
+      <div class="form-acts"><button class="btn ghost" data-no>Cancel</button><button class="btn wide" data-yes>${esc(yes)}</button></div></div>`
+    document.body.appendChild(el)
+    const end = v => { el.remove(); done(v) }
+    el.addEventListener('click', e => { if (e.target.closest('[data-yes]')) end(true); else if (e.target.closest('[data-no]') || e.target === el) end(false) })
+    el.querySelector('[data-yes]').focus()
+  })
+}
 
 // ---------- toast ----------
 let toastT
@@ -26,7 +40,7 @@ function toast(msg, bad) {
 
 // ---------- sync status ----------
 function statusText() {
-  return { syncing: 'Syncing…', saving: 'Saving…', synced: 'Saved to your account', offline: 'Offline: saved on this device', error: 'Not saved yet: ' + S.error, signedout: 'Signed out' }[S.status] || ''
+  return { syncing: 'Syncing…', saving: 'Saving…', synced: 'Saved to your account', offline: 'Offline: saved on this device', error: 'Not saved yet: ' + S.error, signedout: 'Signed out', demo: 'Preview: saved in this browser only' }[S.status] || ''
 }
 let lastStatus = ''
 onChange(() => {
@@ -48,10 +62,11 @@ function authView(mode = 'login', msg = '') {
     <div class="auth-glow"></div>
     <div class="brand-big">MY CELLAR</div>
     <p class="lead">Your bottles. Your palate.</p>
+    ${DEMO ? '<p class="demo-note">Preview: any email and password will do. Nothing leaves this browser.</p>' : ''}
     <form id="authForm" class="auth-card" data-mode="${mode}">
       <h2 class="serif">${t[0]}</h2>
-      ${['login', 'signup', 'forgot'].includes(mode) ? '<label>Email<input name="email" type="email" autocomplete="email" required></label>' : ''}
-      ${mode !== 'forgot' ? `<label>Password<input name="password" type="password" minlength="6" autocomplete="${mode === 'login' ? 'current-password' : 'new-password'}" required></label>` : ''}
+      ${['login', 'signup', 'forgot'].includes(mode) ? `<label>Email<input name="email" type="${DEMO ? 'text' : 'email'}" autocomplete="email" ${DEMO ? '' : 'required'}></label>` : ''}
+      ${mode !== 'forgot' ? `<label>Password<input name="password" type="password" ${DEMO ? '' : 'minlength="6" required'} autocomplete="${mode === 'login' ? 'current-password' : 'new-password'}"></label>` : ''}
       <div class="auth-msg ${msg.startsWith('!') ? 'bad' : ''}">${esc(msg.replace(/^!/, ''))}</div>
       <button class="btn wide" type="submit">${t[1]}</button>
       <div class="auth-links">
@@ -68,6 +83,7 @@ async function onAuthSubmit(form) {
   const btn = form.querySelector('button[type=submit]')
   btn.disabled = true
   try {
+    if (DEMO) { user = { id: 'demo', email: d.email || 'preview' }; try { localStorage.setItem('mc-demo-user', user.email) } catch { } return start() }
     if (mode === 'login') user = await login(d.email, d.password)
     else if (mode === 'signup') {
       const u = await signup(d.email, d.password)
@@ -273,8 +289,8 @@ function wineForm(id) {
     ${['country', 'region', 'grape', 'producer'].map(k => `<datalist id="dl-${k}">${opts(k).map(o => `<option value="${esc(o)}">`).join('')}</datalist>`).join('')}
     <div class="form-acts full">${id ? `<button type="button" class="btn ghost danger" id="del">${I.trash} Delete</button>` : ''}<button class="btn wide" type="submit">${id ? 'Save' : 'Add to cellar'}</button></div>
   </form>`, 'form-sheet')
-  el.querySelector('#del')?.addEventListener('click', () => {
-    if (!confirm(`Delete ${w.name}? This removes it everywhere.`)) return
+  el.querySelector('#del')?.addEventListener('click', async () => {
+    if (!(await ask(`Delete ${w.name}?`, 'This removes it everywhere.', 'Delete'))) return
     S.doc.wines = S.doc.wines.filter(x => x.id !== id); S.doc.deleted.push(id)
     if (w.label) deleteLabel(id).catch(() => {})
     commit(); closeAll(); render(); toast('Deleted')
@@ -334,7 +350,7 @@ function settingsSheet() {
     try {
       const d = JSON.parse(await f.text())
       if (!Array.isArray(d.wines)) throw new Error('Not a My Cellar backup')
-      if (!confirm(`Replace your cellar with this backup (${d.wines.length} wines)?`)) return
+      if (!(await ask('Replace your cellar?', `This backup has ${d.wines.length} wines.`, 'Replace'))) return
       S.doc = { ...S.doc, ...d, u: Date.now() }; S.doc.wines.forEach(w => { w.u = Date.now() }); commit(); closeAll(); render(); toast('Backup restored ✓')
     } catch (err) { toast(err.message, true) }
   })
@@ -354,7 +370,7 @@ function importSheet() {
     <div class="full imp-msg" id="impMsg"></div></div>`, 'form-sheet')
   const run = async files => {
     const msg = el.querySelector('#impMsg')
-    if (S.doc.wines.length && !confirm(`This replaces the ${S.doc.wines.length} wines you have now. Continue?`)) return
+    if (S.doc.wines.length && !(await ask('Replace your cellar?', `This replaces the ${S.doc.wines.length} wines you have now.`, 'Replace'))) return
     try {
       const { doc, summary } = await importHandover([...files], t => { msg.textContent = t })
       S.doc = doc; commit()
@@ -400,7 +416,7 @@ document.addEventListener('click', e => {
   if (act === 'export') return exportBackup()
   if (act === 'todo') return todoSheet()
   if (act === 'clear') { FKEYS.forEach(([k]) => { ui[k] = '' }); ui.type = ''; ui.q = ''; ui.group = ''; closeAll(); return render() }
-  if (act === 'logout') { closeAll(); logout().catch(() => {}); clearLocal(); user = null; return render() }
+  if (act === 'logout') { closeAll(); if (DEMO) { try { localStorage.removeItem('mc-demo-user') } catch { } } else { logout().catch(() => {}); clearLocal() } user = null; return render() }
 })
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && stack.length) closeSheet()
@@ -422,13 +438,21 @@ document.addEventListener('change', async e => {
 // ---------- start ----------
 async function start() {
   setOwner(user.id)
-  if (!loadLocal(user.id)) { clearLocal(); setOwner(user.id) }
+  if (!loadLocal(user.id)) {
+    clearLocal(); setOwner(user.id)
+    if (DEMO && window.MC_SEED?.doc) S.doc = JSON.parse(JSON.stringify(window.MC_SEED.doc))
+  }
   render()
   await pull()
   render()
 }
 
 ;(async function boot() {
+  if (DEMO) {
+    let em = null; try { em = localStorage.getItem('mc-demo-user') } catch { }
+    if (em) { user = { id: 'demo', email: em }; start() } else authView()
+    return
+  }
   try {
     const cb = await handleAuthCallback()
     if (cb?.type === 'invite' && cb.token) { pendingToken = cb.token; history.replaceState(null, '', '/'); return authView('invite') }
@@ -439,6 +463,6 @@ async function start() {
   if (user) start(); else authView()
 })()
 
-if ('serviceWorker' in navigator && location.hostname !== 'localhost') {
+if (!DEMO && 'serviceWorker' in navigator && location.hostname !== 'localhost') {
   window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}))
 }

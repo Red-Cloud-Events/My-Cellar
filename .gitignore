@@ -1,5 +1,7 @@
 node_modules/
 dist/
+dist-preview/
+seed*.json
 .netlify/
 handover/
 *.zip
