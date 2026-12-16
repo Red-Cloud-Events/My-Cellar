@@ -355,3 +355,9 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent) }
 .ask-box { width: 100%; max-width: 380px; background: var(--cream); border: 1px solid var(--ink); padding: 22px }
 .ask-box h3 { font: 400 28px/1.1 var(--serif) } .ask-box p { color: var(--mute); margin: 8px 0 16px }
 .sync.demo { color: var(--sage) }
+/* welcome picture on the sign-in screen */
+.auth-band.photo { min-height: 0; justify-content: flex-start; gap: 18px; padding: calc(40px + var(--safe-t)) 20px 0; background: #f2e9e0; color: var(--sage) }
+.auth-band.photo .lockup { order: -1 }
+.auth-band.photo .hero-pic { display: block; width: 100%; max-width: 360px; height: 46vh; min-height: 300px; object-fit: contain; object-position: 50% 100% }
+.auth-band.photo .lead { display: none }
+.hero-set { display: grid; gap: 2px } .hero-set b { font: 400 20px var(--serif) } .hero-set small { color: var(--mute) } .hero-set .form-acts { margin-top: 10px }

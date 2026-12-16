@@ -51,6 +51,10 @@ onChange(() => {
   lastStatus = S.status
 })
 
+// ---------- welcome picture (kept on this device only, never uploaded) ----------
+const HERO_KEY = 'mc-hero'
+function welcomePic() { try { return localStorage.getItem(HERO_KEY) || window.MC_SEED?.hero || '' } catch { return '' } }
+
 // ---------- auth screens ----------
 function authView(mode = 'login', msg = '') {
   const t = {
@@ -59,7 +63,7 @@ function authView(mode = 'login', msg = '') {
     invite: ['Welcome. Choose a password', 'Create account'],
   }[mode]
   app.innerHTML = `<main class="auth">
-    <div class="auth-band band">${scene()}
+    ${(hero => hero ? `<div class="auth-band photo"><img class="hero-pic" src="${esc(hero)}" alt="">` : `<div class="auth-band band">${scene()}`)(welcomePic())}
       <div class="lockup"><span>My</span><b>Cellar</b></div>
       <p class="lead">Your bottles. Your palate.</p>
     </div>
@@ -352,12 +356,22 @@ function settingsSheet() {
   const el = openSheet(`<div class="form"><div class="t-top"><button class="icon-btn" data-close aria-label="Close">${I.close}</button><div class="serif t-title">Account</div></div>
     <div class="card full acct"><div><b>${esc(user?.email || '')}</b><small class="sync ${S.status}" id="sync2">${statusText()}</small></div></div>
     <label class="full">Your palate<textarea id="profile" rows="4" placeholder="What you like, so tips can be written for you">${esc(S.doc.profile || '')}</textarea></label>
+    <div class="card full hero-set"><b>Welcome picture</b><small>Shown on the sign-in screen. Kept on this phone only.</small>
+      <div class="form-acts"><label class="btn ghost small">Choose picture<input type="file" accept="image/*" id="heroPick" hidden></label>${welcomePic() ? '<button class="btn ghost small" data-act="heroclear">Use the vineyard</button>' : ''}</div></div>
     <button class="btn ghost full left" data-act="import">${I.upload} Import from the old app</button>
     <button class="btn ghost full left" data-act="export">${I.download} Download a backup</button>
     <label class="btn ghost full left">${I.upload} Restore from a backup<input type="file" accept=".json,application/json" id="restore" hidden></label>
     <div class="card full tip"><b>Use it like an app</b><small>iPhone: open in Safari, tap Share, then <i>Add to Home Screen</i>. Android: Chrome menu, then <i>Install app</i>.</small></div>
     <button class="btn ghost full left danger" data-act="logout">${I.out} Sign out</button></div>`, 'form-sheet')
   el.querySelector('#profile').addEventListener('change', e => { S.doc.profile = e.target.value.trim(); commit(); toast('Saved ✓') })
+  el.querySelector('#heroPick').addEventListener('change', async e => {
+    const f = e.target.files[0]; if (!f) return
+    try {
+      const blob = await shrinkImage(f, 1100)
+      const url = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(blob) })
+      localStorage.setItem(HERO_KEY, url); toast('Welcome picture saved ✓')
+    } catch { toast('That picture is too big for this phone. Try a smaller one.', true) }
+  })
   el.querySelector('#restore').addEventListener('change', async e => {
     const f = e.target.files[0]; if (!f) return
     try {
@@ -432,6 +446,7 @@ document.addEventListener('click', e => {
   if (act === 'filters') return filtersSheet()
   if (act === 'settings') return settingsSheet()
   if (act === 'menu') return menuSheet()
+  if (act === 'heroclear') { try { localStorage.removeItem(HERO_KEY) } catch { } closeAll(); return toast('Back to the vineyard ✓') }
   if (act === 'import') return importSheet()
   if (act === 'export') return exportBackup()
   if (act === 'todo') return todoSheet()
