@@ -336,25 +336,28 @@ function dnTimeline({ r, pk }) {
   </div>`
 }
 export function drinkNext(doc, ui) {
-  const L = dnLists(doc), k = 'soon', list = L[k]
+  const L = dnLists(doc), k = 'soon', list = L[k].slice(0, 3)
   if (!doc.wines.some(inStock)) return ''
   const Y = new Date().getFullYear()
-  const f = list[0], more = list.slice(1, 5)
-  return `<section class="dn">
-    <div class="sec-row"><h2 class="sec">Drink next</h2><button class="link" data-goto="cellar">Peak planner</button></div>
-    <div class="dn-body" id="dnBody">${f ? `<div class="dn-feat">
+  const open = list.some(x => x.w.id === ui.dnOpen) ? ui.dnOpen : list[0]?.w.id
+  const row = x => { const p = x.r.to < Y; return `<button class="pk-row dn-row" data-dnx="${esc(x.w.id)}" aria-expanded="false">
+      <span class="pk-name"><b>${esc(x.w.name)}${x.w.vintage ? ' ' + x.w.vintage : ''}</b><small>${esc(x.r.state !== 'past' ? [x.w.producer, x.w.qty > 1 ? x.w.qty + ' bottles' : ''].filter(Boolean).join(' · ') : dnWhy(k, x, doc.currency))}</small></span>
+      <span class="pk-track">${p ? '<i class="pk-past">Past its best</i>' : `<i class="pk-win" style="left:${Math.max(0, (x.r.from - Y) * 10)}%;width:${Math.max(0, Math.min(100, (x.r.to + 1 - Y) * 10) - Math.max(0, (x.r.from - Y) * 10))}%"></i><i class="pk-top" style="left:${Math.max(0, (x.pk[0] - Y) * 10)}%;width:${Math.max(0, Math.min(100, (x.pk[1] + 1 - Y) * 10) - Math.max(0, (x.pk[0] - Y) * 10))}%"></i>`}<i class="pk-now" style="left:${new Date().getMonth() / 120 * 100}%"></i></span>
+      <span class="pk-when">${p ? 'Open now' : x.r.state === 'young' ? 'From ' + x.r.from : 'Until ' + x.r.to}</span></button>` }
+  const card = f => `<div class="dn-feat">
       <button class="dn-top" data-open="${esc(f.w.id)}"><span class="dn-pic pic-box">${pic(f.w)}</span>
         <span class="dn-t"><span class="eyebrow">${esc([f.w.region || f.w.country, f.w.vintage].filter(Boolean).join(' · '))}</span>
         <b class="serif">${esc(f.w.name)}</b><small>${esc(f.w.producer || '')}${f.w.qty > 1 ? ` · ${f.w.qty} bottles` : ''}</small>
         <span class="dn-why">${esc(dnWhy(k, f, doc.currency))}</span></span></button>
       ${dnTimeline(f)}
       <div class="row-btns"><button class="btn wide" data-taste="${esc(f.w.id)}">Open &amp; taste</button><button class="btn ghost" data-open="${esc(f.w.id)}">Details</button></div>
-    </div>
-    ${more.length ? `<div class="dn-more">${more.map(x => { const p = x.r.to < Y; return `<button class="pk-row" data-open="${esc(x.w.id)}">
-      <span class="pk-name"><b>${esc(x.w.name)}${x.w.vintage ? ' ' + x.w.vintage : ''}</b><small>${esc(k === 'soon' && x.r.state !== 'past' ? [x.w.producer, x.w.qty > 1 ? x.w.qty + ' bottles' : ''].filter(Boolean).join(' · ') : dnWhy(k, x, doc.currency))}</small></span>
-      <span class="pk-track">${p ? '<i class="pk-past">Past its best</i>' : `<i class="pk-win" style="left:${Math.max(0, (x.r.from - Y) * 10)}%;width:${Math.max(0, Math.min(100, (x.r.to + 1 - Y) * 10) - Math.max(0, (x.r.from - Y) * 10))}%"></i><i class="pk-top" style="left:${Math.max(0, (x.pk[0] - Y) * 10)}%;width:${Math.max(0, Math.min(100, (x.pk[1] + 1 - Y) * 10) - Math.max(0, (x.pk[0] - Y) * 10))}%"></i>`}<i class="pk-now" style="left:${new Date().getMonth() / 120 * 100}%"></i></span>
-      <span class="pk-when">${p ? 'Open now' : x.r.state === 'young' ? 'From ' + x.r.from : 'Until ' + x.r.to}</span></button>` }).join('')}</div>` : ''}`
-    : `<p class="dn-empty">${{ peak: 'No bottle is at its peak right now. Look at Open soon instead.', easy: 'Nothing easy-going is ready yet.', special: 'No special bottles are ready yet.', soon: 'Nothing needs opening.' }[k]}</p>`}</div>
+    </div>`
+  return `<section class="dn">
+    <div class="sec-row"><h2 class="sec">Drink next</h2><button class="link" data-goto="cellar">Peak planner</button></div>
+    <div class="dn-body" id="dnBody">${list.length ? list.map(x => `<div class="dn-item${x.w.id === open ? ' open' : ''}" data-dni="${esc(x.w.id)}">
+      <div class="dn-fold dn-r"><div>${row(x)}</div></div>
+      <div class="dn-fold dn-x"><div>${card(x)}</div></div>
+    </div>`).join('') : `<p class="dn-empty">Nothing needs opening.</p>`}</div>
   </section>`
 }
 

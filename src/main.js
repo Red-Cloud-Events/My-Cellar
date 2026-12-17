@@ -819,7 +819,7 @@ document.addEventListener('click', e => {
   }
   const open = t.closest('[data-open]'); if (open && !t.closest('.photo-btn')) return openDetail(open.dataset.open)
   const st = t.closest('#stSeg button'); if (st) { ui.status = st.dataset.k; ui.type = ''; return render() }
-  const dn = t.closest('#dnSeg button'); if (dn) { if (ui.dn === dn.dataset.dn) return; ui.dn = dn.dataset.dn; const y = window.scrollY; render(); window.scrollTo(0, y); const b = document.getElementById('dnBody'); if (b && !reduced()) b.classList.add('dn-swap'); return }
+  const dx = t.closest('[data-dnx]'); if (dx) { ui.dnOpen = dx.dataset.dnx; document.querySelectorAll('.dn-item').forEach(el => el.classList.toggle('open', el.dataset.dni === ui.dnOpen)); return }
   const ts = t.closest('#tasteSeg button'); if (ts) { ui.taste = ts.dataset.k; return render() }
   const tc = t.closest('#typeChips button'); if (tc) { ui.type = tc.dataset.t; return render() }
   const act = t.closest('[data-act]')?.dataset.act

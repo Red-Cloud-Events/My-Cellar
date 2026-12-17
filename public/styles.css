@@ -918,3 +918,23 @@ svg:has(.rg.on) .rg:not(.on) { opacity: .4 }
 .key-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--sage); margin-top: 5px; flex: none }
 .key-dot.bad, .key-dot.denied { background: var(--accent) } .key-dot.checking { animation: mc-dot 1.2s var(--ease-glide) infinite }
 .key-box .form-acts { margin: 0 }
+
+/* Drink next: each bottle folds open into its peak card */
+.dn-item { border-top: 1px solid var(--line) }
+.dn-item:first-child { border-top: 0 }
+.dn-item .dn-row { border-top: 0 }
+.dn-fold { display: grid; transition: grid-template-rows 560ms var(--ease-silk), opacity 420ms var(--ease-silk) }
+.dn-fold > div { min-height: 0; overflow: hidden }
+.dn-r { grid-template-rows: 1fr; opacity: 1 }
+.dn-x { grid-template-rows: 0fr; opacity: 0 }
+.dn-item.open .dn-r { grid-template-rows: 0fr; opacity: 0 }
+.dn-item.open .dn-x { grid-template-rows: 1fr; opacity: 1 }
+.dn-x .dn-feat { margin: 10px 0 12px; transform: scale(.97); transform-origin: 50% 0; transition: transform 560ms var(--ease-silk) }
+.dn-item.open .dn-x .dn-feat { transform: none }
+.dn-item:first-child .dn-x .dn-feat { margin-top: 0 }
+.dn-item:not(.open) .dn-tl .dn-win, .dn-item:not(.open) .dn-tl .dn-pk, .dn-item:not(.open) .dn-now { animation: none }
+.dn-item.open .dn-tl .dn-win { animation-delay: 180ms } .dn-item.open .dn-tl .dn-pk { animation-delay: 320ms }
+.dn-item.open .dn-now { animation: mc-fade 400ms 700ms both }
+.dn-item.open .dn-feat > * { animation: mc-up 520ms var(--ease-silk) both }
+.dn-item.open .dn-feat > :nth-child(2) { animation-delay: 80ms } .dn-item.open .dn-feat > :nth-child(3) { animation-delay: 160ms }
+@media (prefers-reduced-motion: reduce) { .dn-fold, .dn-x .dn-feat { transition: none } .dn-item.open .dn-feat > *, .dn-item.open .dn-now { animation: none } }
