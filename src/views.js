@@ -16,6 +16,9 @@ export const pic = (w, cls = '') => w.label
     ? `<img class="bottle-pic ${cls}" src="${esc(w.img)}" alt="${esc(w.name)}" loading="lazy" referrerpolicy="no-referrer" ${NOPIC}>`
     : bottleSvg(w, cls)
 
+// Filled bottle in the wine's colour, for the Tasted shelf when there's no photo yet.
+const shelfIcon = w => `<svg class="sb-ico" viewBox="0 0 20 60" aria-hidden="true"><path d="M8 2h4v14c0 3 5 6 5 12v28a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V28c0-6 5-9 5-12z" fill="${TCOL[w.type] || TCOL.Red}" opacity=".85"/><rect x="5" y="34" width="10" height="11" fill="#F5F5EE" opacity=".8"/></svg>`
+
 // Grape set in fine type behind a hairline in the wine's type colour.
 export const grapeTag = (w, cls = '') => w.grape ? `<span class="grape ${cls}" style="--tc:${TCOL[w.type] || TCOL.Red}">${esc(w.grape)}</span>` : ''
 // The client chose drawn bottle icons over photos for every wine.
@@ -496,7 +499,7 @@ export function tastedView(doc, ui) {
       return `<article class="mo-card">
         <header class="mo-h"><span class="mo-m serif">${esc(m)}</span><span class="mo-y">${esc(y || '')}</span></header>
         <div class="mo-sub">${plural(n, 'bottle')}${sc.length ? ' · avg ' + fmtScore(avg(sc.map(w => +w.rating))) : ''}</div>
-        <div class="mo-rows">${ws.map(w => `<button class="mo-row" data-open="${esc(w.id)}"><b>${esc(w.name)}${w.vintage ? ' <i>' + w.vintage + '</i>' : ''}</b><em class="${w.rating > 0 ? '' : 'none'}">${w.rating > 0 ? fmtScore(w.rating) : '·'}</em></button>`).join('')}</div>
+        <div class="shelf">${ws.map(w => `<button class="sb" data-open="${esc(w.id)}"><span class="sb-pic pic-box">${w.label || w.img ? pic(w) : shelfIcon(w)}</span><em class="${w.rating > 0 ? '' : 'none'}">${w.rating > 0 ? fmtScore(w.rating) : '–'}</em><span class="sb-n">${esc(w.name)}</span></button>`).join('')}</div>
       </article>` }).join('')}</div>
   </section>`
 }

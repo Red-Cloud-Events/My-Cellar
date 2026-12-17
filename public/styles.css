@@ -966,3 +966,14 @@ svg:has(.rg.on) .rg:not(.on) { opacity: .4 }
 .mo-row em { flex: none; font: 400 17px var(--serif); font-style: normal; color: var(--accent) }
 .mo-row em.none { color: var(--mute) }
 @media (min-width: 768px) { .mo-scroll { scroll-padding-inline: 0 } }
+
+/* Tasted month cards: a shelf of bottles (real photo, or a filled icon) */
+.shelf { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px 10px; border-top: 1px solid var(--line); padding: 14px 0 8px }
+.sb { display: grid; justify-items: center; align-content: start; gap: 4px; text-align: center; border: 0; background: none; padding: 0; color: inherit; cursor: pointer; min-width: 0; transition: transform 120ms ease-out }
+.sb:active { transform: scale(.96) }
+.sb-pic { width: 100%; height: 86px; border-radius: 8px }
+.sb-pic .bottle-pic { max-height: 86px }
+.sb-ico { height: 72px; width: auto }
+.sb em { font: 400 20px/1 var(--serif); font-style: normal; color: var(--accent); margin-top: 2px }
+.sb em.none { color: var(--mute) }
+.sb-n { font: 400 11.5px/1.25 var(--text); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; max-width: 100% }
