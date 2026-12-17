@@ -336,13 +336,12 @@ function dnTimeline({ r, pk }) {
   </div>`
 }
 export function drinkNext(doc, ui) {
-  const L = dnLists(doc), k = DN.some(d => d[0] === ui.dn) ? ui.dn : 'soon', list = L[k]
+  const L = dnLists(doc), k = 'soon', list = L[k]
   if (!doc.wines.some(inStock)) return ''
   const Y = new Date().getFullYear()
   const f = list[0], more = list.slice(1, 5)
   return `<section class="dn">
     <div class="sec-row"><h2 class="sec">Drink next</h2><button class="link" data-goto="cellar">Peak planner</button></div>
-    <div class="seg dn-seg" id="dnSeg">${DN.map(([v, l]) => `<button data-dn="${v}" class="${k === v ? 'on' : ''}">${l}<small>${L[v].length}</small></button>`).join('')}</div>
     <div class="dn-body" id="dnBody">${f ? `<div class="dn-feat">
       <button class="dn-top" data-open="${esc(f.w.id)}"><span class="dn-pic pic-box">${pic(f.w)}</span>
         <span class="dn-t"><span class="eyebrow">${esc([f.w.region || f.w.country, f.w.vintage].filter(Boolean).join(' · '))}</span>
@@ -489,8 +488,6 @@ export function tastedView(doc, ui) {
     <div class="seg" id="tasteSeg">${['country', 'region', 'grape', 'type'].map(k => `<button data-k="${k}" class="${gk === k ? 'on' : ''}">${k[0].toUpperCase() + k.slice(1)}</button>`).join('')}</div>
     <div class="card"><div class="card-h">Your best-rated ${gk === 'country' ? 'countries' : gk + 's'}</div>${bars(loved, r => r.v.toFixed(1), gk === 'type' ? k => TCOL[k] : null)}</div>
     <div class="card"><div class="card-h">What you drink most</div>${bars(drank, r => r.v + ' btl', gk === 'type' ? k => TCOL[k] : null)}</div>
-    ${R.length ? `<div class="card"><div class="card-h">Your scores</div>
-      <div class="hist">${hist.map((n, i) => `<div><em>${n || ''}</em><i style="height:${n ? Math.max(8, n / hm * 100) : 3}%"></i><span>${i + 1}</span></div>`).join('')}</div></div>` : ''}
     <h2 class="sec serif">What you've had</h2>
     ${Object.entries(byMonth).map(([k, ws]) => `<h3 class="grp">${monthName(k)}</h3>
       <div class="card rows">${ws.map(w => `<button class="lrow" data-open="${esc(w.id)}">
