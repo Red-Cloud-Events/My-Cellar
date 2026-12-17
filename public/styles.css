@@ -949,3 +949,19 @@ svg:has(.rg.on) .rg:not(.on) { opacity: .4 }
 .dn-item.open .dn-feat > * { animation: mc-up 520ms var(--ease-silk) both }
 .dn-item.open .dn-feat > :nth-child(2) { animation-delay: 80ms } .dn-item.open .dn-feat > :nth-child(3) { animation-delay: 160ms }
 @media (prefers-reduced-motion: reduce) { .dn-fold, .dn-x .dn-feat { transition: none } .dn-item.open .dn-feat > *, .dn-item.open .dn-now { animation: none } }
+
+/* Tasted: what you've had, one quiet card per month, swiped sideways */
+.mo-scroll { gap: 12px; align-items: flex-start; scroll-padding-inline: 20px; padding-top: 6px; padding-bottom: 14px }
+.mo-card { flex: 0 0 80%; max-width: 340px; scroll-snap-align: start; border: 1px solid var(--line2); border-radius: 18px; padding: 18px 18px 10px; background: var(--cream); display: flex; flex-direction: column }
+.mo-h { display: flex; align-items: baseline; gap: 8px }
+.mo-m { font-size: 30px; line-height: 1 }
+.mo-y { font: 400 11px var(--mono); letter-spacing: .06em; color: var(--mute) }
+.mo-sub { font: 500 10.5px var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--mute); margin: 6px 0 10px }
+.mo-rows { display: grid }
+.mo-row { display: flex; align-items: baseline; gap: 12px; width: 100%; padding: 9px 0; border: 0; border-top: 1px solid var(--line); background: none; color: inherit; text-align: left; cursor: pointer; transition: opacity var(--t-micro) }
+.mo-row:active { opacity: .6 }
+.mo-row b { flex: 1; min-width: 0; font: 400 15px/1.25 var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.mo-row b i { font-style: normal; color: var(--mute) }
+.mo-row em { flex: none; font: 400 17px var(--serif); font-style: normal; color: var(--accent) }
+.mo-row em.none { color: var(--mute) }
+@media (min-width: 768px) { .mo-scroll { scroll-padding-inline: 0 } }

@@ -492,10 +492,12 @@ export function tastedView(doc, ui) {
     <div class="card"><div class="card-h">Your best-rated ${gk === 'country' ? 'countries' : gk + 's'}</div>${bars(loved, r => r.v.toFixed(1), gk === 'type' ? k => TCOL[k] : null)}</div>
     <div class="card"><div class="card-h">What you drink most</div>${bars(drank, r => r.v + ' btl', gk === 'type' ? k => TCOL[k] : null)}</div>
     <h2 class="sec serif">What you've had</h2>
-    ${Object.entries(byMonth).map(([k, ws]) => `<h3 class="grp">${monthName(k)}</h3>
-      <div class="card rows">${ws.map(w => `<button class="lrow" data-open="${esc(w.id)}">
-        <span class="lmain"><b>${esc(w.name)}${w.vintage ? ' ' + w.vintage : ''}</b><small>${esc(w.producer || '')}${w.lastDrunk ? ' · ' + fmtDate(w.lastDrunk) : ''}${nb(w) > 1 ? ' · ' + nb(w) + ' bottles' : ''}</small></span>
-        <span class="lscore ${w.rating > 0 ? '' : 'none'}">${fmtScore(w.rating)}</span></button>`).join('')}</div>`).join('')}
+    <div class="hscroll mo-scroll">${Object.entries(byMonth).map(([k, ws]) => { const [m, y] = monthName(k).split(' '), n = sum(ws, nbOf), sc = ws.filter(w => w.rating > 0)
+      return `<article class="mo-card">
+        <header class="mo-h"><span class="mo-m serif">${esc(m)}</span><span class="mo-y">${esc(y || '')}</span></header>
+        <div class="mo-sub">${plural(n, 'bottle')}${sc.length ? ' · avg ' + fmtScore(avg(sc.map(w => +w.rating))) : ''}</div>
+        <div class="mo-rows">${ws.map(w => `<button class="mo-row" data-open="${esc(w.id)}"><b>${esc(w.name)}${w.vintage ? ' <i>' + w.vintage + '</i>' : ''}</b><em class="${w.rating > 0 ? '' : 'none'}">${w.rating > 0 ? fmtScore(w.rating) : '·'}</em></button>`).join('')}</div>
+      </article>` }).join('')}</div>
   </section>`
 }
 
