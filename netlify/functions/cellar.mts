@@ -25,8 +25,9 @@ export default async (req: Request, _context: Context) => {
     // Our own version number: the save must start from the latest copy.
     const cur = await store.get(key, { type: 'json' }) as any
     const rev = cur ? (+cur._rev || 0) : null
-    const ifMatch = req.headers.get('if-match')
-    if (rev !== null && ifMatch !== String(rev)) return json({ error: 'Changed elsewhere' }, 412)
+    // Netlify's CDN can rewrite If-Match, so the app sends its own header.
+    const ifMatch = (req.headers.get('x-rev') || req.headers.get('if-match') || '').replace(/^W\//, '').replace(/"/g, '')
+    if (rev !== null && ifMatch !== String(rev)) { console.log('412 got', JSON.stringify(ifMatch), 'have', rev); return json({ error: 'Changed elsewhere', rev }, 412) }
     doc._rev = (rev || 0) + 1
     await store.setJSON(key, doc)
     return json({ etag: String(doc._rev) })

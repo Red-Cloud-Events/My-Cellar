@@ -74,7 +74,7 @@ export function merge(a, b) {
 async function api(method, body, etag) {
   if (DEMO) return { status: 200, data: method === 'GET' ? { doc: null, etag: null } : { etag: 'local' } }
   const headers = { 'content-type': 'application/json' }
-  if (etag) headers['if-match'] = etag
+  if (etag) headers['x-rev'] = etag
   const res = await fetch('/api/cellar', { method, headers, credentials: 'same-origin', body: body ? JSON.stringify(body) : undefined })
   const data = await res.json().catch(() => ({}))
   return { status: res.status, data }
