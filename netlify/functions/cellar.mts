@@ -14,19 +14,22 @@ export default async (req: Request, _context: Context) => {
   const key = 'users/nick'
 
   if (req.method === 'GET') {
-    const entry = await store.getWithMetadata(key, { type: 'json' })
-    if (!entry) return json({ doc: null, etag: null })
-    return json({ doc: entry.data, etag: entry.etag })
+    const doc = await store.get(key, { type: 'json' }) as any
+    if (!doc) return json({ doc: null, etag: null })
+    return json({ doc, etag: String(doc._rev || 0) })
   }
 
   if (req.method === 'PUT') {
     const doc = await req.json().catch(() => null)
     if (!doc || !Array.isArray(doc.wines)) return json({ error: 'Bad data' }, 400)
+    // Our own version number: the save must start from the latest copy.
+    const cur = await store.get(key, { type: 'json' }) as any
+    const rev = cur ? (+cur._rev || 0) : null
     const ifMatch = req.headers.get('if-match')
-    const opts = ifMatch ? { onlyIfMatch: ifMatch } : { onlyIfNew: true }
-    const res = await store.setJSON(key, doc, opts)
-    if (!res.modified) return json({ error: 'Changed elsewhere' }, 412)
-    return json({ etag: res.etag })
+    if (rev !== null && ifMatch !== String(rev)) return json({ error: 'Changed elsewhere' }, 412)
+    doc._rev = (rev || 0) + 1
+    await store.setJSON(key, doc)
+    return json({ etag: String(doc._rev) })
   }
 
   return json({ error: 'Method not allowed' }, 405)
