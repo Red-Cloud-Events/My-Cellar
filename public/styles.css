@@ -977,3 +977,10 @@ svg:has(.rg.on) .rg:not(.on) { opacity: .4 }
 .sb em { font: 400 20px/1 var(--serif); font-style: normal; color: var(--accent); margin-top: 2px }
 .sb em.none { color: var(--mute) }
 .sb-n { font: 400 11.5px/1.25 var(--text); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; max-width: 100% }
+
+/* Add a bottle: fridge or drank it */
+.where { display: grid; gap: 8px; margin-bottom: 10px }
+.where .opt-h { margin: 0 }
+.where-seg { display: grid; grid-template-columns: 1fr 1fr; gap: 6px }
+.where-hint { display: none; font: italic 400 13px var(--text); color: var(--mute) }
+.drank .where-hint { display: block }

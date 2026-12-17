@@ -61,12 +61,23 @@ export function clearLocal() {
   S.doc = empty(); S.etag = null; S.dirty = false; S.owner = null
 }
 
+// Photo memory: the newer copy of a wine wins, but it never loses a photo or notes that only
+// the other copy has (unless the photo was removed on purpose after that copy was made).
+function keepExtras(win, other) {
+  const w = { ...win }
+  const hasPic = x => x.label || x.img
+  if (!hasPic(w) && hasPic(other) && !((+w.picOff || 0) > (+other.u || 0))) { w.label = other.label; w.img = other.img; if (other.pic) w.pic = other.pic }
+  else if (w.label && !w.img && other.img && !w.picOff) w.img = other.img
+  if (!w.know?.n && other.know?.n) w.know = { ...(other.know || {}), ...(w.know || {}), n: other.know.n }
+  else if (!w.know && other.know) w.know = other.know
+  return w
+}
 // Newest edit of each wine wins; deletions are kept from both sides.
 export function merge(a, b) {
   const del = new Set([...(a.deleted || []), ...(b.deleted || [])])
   const m = new Map()
   ;(b.wines || []).forEach(w => m.set(w.id, w))
-  ;(a.wines || []).forEach(w => { const r = m.get(w.id); if (!r || (+w.u || 0) >= (+r.u || 0)) m.set(w.id, w) })
+  ;(a.wines || []).forEach(w => { const r = m.get(w.id); if (!r || (+w.u || 0) >= (+r.u || 0)) m.set(w.id, r ? keepExtras(w, r) : w); else m.set(w.id, keepExtras(r, w)) })
   const newer = (+a.u || 0) >= (+b.u || 0) ? a : b
   return { ...b, ...a, profile: newer.profile, me: newer.me || a.me || b.me, vint: newer.vint || a.vint || b.vint, currency: newer.currency, u: Math.max(+a.u || 0, +b.u || 0), wines: [...m.values()].filter(w => !del.has(w.id)), deleted: [...del] }
 }
@@ -153,6 +164,13 @@ const labelCache = new Map()
 const demoLabel = id => { try { return localStorage.getItem('mc-label-' + id) || window.MC_SEED?.labels?.[id] || '' } catch { return window.MC_SEED?.labels?.[id] || '' } }
 export const labelUrl = id => DEMO ? demoLabel(id) : `/api/labels/${encodeURIComponent(id)}`
 const toDataUrl = blob => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(blob) })
+// Save our own copy of a photo found online (so a changed shop link can't lose it).
+export async function keepPhoto(id, url) {
+  if (DEMO || !url) return false
+  const res = await fetch('/api/photo', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id, url }), credentials: 'same-origin' }).catch(() => null)
+  if (!res?.ok) return false
+  labelCache.set(id, Date.now()); return true
+}
 export async function uploadLabel(id, blob) {
   if (DEMO) { localStorage.setItem('mc-label-' + id, await toDataUrl(blob)); labelCache.set(id, Date.now()); return }
   const res = await fetch(labelUrl(id), { method: 'PUT', headers: { 'content-type': blob.type || 'image/jpeg' }, body: blob, credentials: 'same-origin' })
