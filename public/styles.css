@@ -957,7 +957,8 @@ svg:has(.rg.on) .rg:not(.on) { opacity: .4 }
 .mo-m { font-size: 30px; line-height: 1 }
 .mo-y { font: 400 11px var(--mono); letter-spacing: .06em; color: var(--mute) }
 .mo-sub { font: 500 10.5px var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--mute); margin: 6px 0 10px }
-.mo-rows { display: grid }
+.mo-rows { display: grid; grid-template-columns: minmax(0, 1fr) }
+.mo-card { min-width: 0; overflow: hidden }
 .mo-row { display: flex; align-items: baseline; gap: 12px; width: 100%; padding: 9px 0; border: 0; border-top: 1px solid var(--line); background: none; color: inherit; text-align: left; cursor: pointer; transition: opacity var(--t-micro) }
 .mo-row:active { opacity: .6 }
 .mo-row b { flex: 1; min-width: 0; font: 400 15px/1.25 var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
