@@ -512,7 +512,8 @@ function wireFinder(el, w, id) {
   imgIn.addEventListener('input', showPrev); showPrev()
   q.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); search() } })
   const ai = async image => {
-    if (!aiKey()) return err('To use AI, add your own AI key in Account (menu → Account). It stays on this phone.')
+    if (!aiKey()) await syncKey()
+    if (!aiKey()) return err(NOKEY)
     const known = ['name', 'producer', 'vintage', 'country', 'region', 'grape'].map(k => form.elements[k].value.trim() && `${k}: ${form.elements[k].value.trim()}`).filter(Boolean).join('; ')
     if (!image && !known && !q.value.trim()) return err('Type a name, or scan the label, first.')
     busy(true, image ? 'Reading the label…' : 'Looking it up…')
@@ -555,7 +556,8 @@ function missingPicsSheet() {
       <div class="find-row"><input type="url" inputmode="url" placeholder="Paste the photo address" autocomplete="off"><span class="pic-prev"></span></div></div>`).join('')
     : '<p class="full p">Every bottle has a photo ✓</p>'}</div>`, 'form-sheet')
   el.querySelector('#mpAuto')?.addEventListener('click', async e => {
-    if (!aiKey()) return toast('Add your AI key in the menu first.', true)
+    if (!aiKey()) await syncKey()
+    if (!aiKey()) return toast(NOKEY, true)
     const b = e.currentTarget, state = el.querySelector('#mpState'); b.disabled = true
     let found = 0, n = 0
     for (const w of ws) {
@@ -578,9 +580,11 @@ function missingPicsSheet() {
   }))
 }
 
-function findPhotoNow(id) {
+const NOKEY = 'The Claude key is not saved yet. Add it once in Menu → Account → AI helper and every device will use it.'
+async function findPhotoNow(id) {
   const w = W(id); if (!w) return
-  if (!aiKey()) return toast('Add your AI key in the menu first, or paste a photo link.', true)
+  if (!aiKey()) await syncKey()
+  if (!aiKey()) return toast(NOKEY, true)
   autoPhoto(w, true).then(ok => toast(ok ? 'Photo found ✓' : 'No clean photo found. Paste a link or upload one.', !ok))
 }
 // Wrong photo? Look again, paste a link, upload, or remove.
@@ -877,7 +881,7 @@ async function checkVersion() {
     if (v && v !== myV && sessionStorage.getItem('mc-reloaded') !== v) { sessionStorage.setItem('mc-reloaded', v); location.reload() }
   } catch { /* offline */ }
 }
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkVersion() })
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { checkVersion(); if (user && !aiKey()) syncKey() } })
 window.addEventListener('pageshow', e => { if (e.persisted) checkVersion() })
 checkVersion()
 // No offline copy: it kept old versions on phones. Remove any left from earlier versions.
