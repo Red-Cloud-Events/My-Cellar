@@ -61,15 +61,33 @@ export function clearLocal() {
   S.doc = empty(); S.etag = null; S.dirty = false; S.owner = null
 }
 
-// Photo memory: the newer copy of a wine wins, but it never loses a photo or notes that only
-// the other copy has (unless the photo was removed on purpose after that copy was made).
+// Combining two copies of one wine (e.g. phone and iPad).
+// - Your edits (score, tasting, notes, bottles): the copy you edited last wins.
+// - Background work (AI notes, photos): the copy where it happened last wins, so it never overwrites a score.
+// - Nothing only one copy has is lost: tastings from both are kept, a score is never dropped,
+//   and a photo stays unless it was removed on purpose.
+const BG = ['know', 'noteErr', 'img', 'label', 'pic', 'picTry', 'picOff', 'bu']
+const tkey = t => [t.d, t.score, t.notes, t.hue, (t.aromas || []).join('/')].join('|')
 function keepExtras(win, other) {
   const w = { ...win }
+  const bgFrom = (+other.bu || 0) > (+win.bu || 0) ? other : win
+  if (bgFrom === other) BG.forEach(k => { if (k in other) w[k] = other[k]; else delete w[k] })
+  const lose = bgFrom === other ? win : other
   const hasPic = x => x.label || x.img
-  if (!hasPic(w) && hasPic(other) && !((+w.picOff || 0) > (+other.u || 0))) { w.label = other.label; w.img = other.img; if (other.pic) w.pic = other.pic }
-  else if (w.label && !w.img && other.img && !w.picOff) w.img = other.img
-  if (!w.know?.n && other.know?.n) w.know = { ...(other.know || {}), ...(w.know || {}), n: other.know.n }
-  else if (!w.know && other.know) w.know = other.know
+  if (!hasPic(w) && hasPic(lose) && !((+w.picOff || 0) > (+lose.bu || +lose.u || 0))) { w.label = lose.label; w.img = lose.img; if (lose.pic) w.pic = lose.pic }
+  else if (w.label && !w.img && lose.img && !w.picOff) w.img = lose.img
+  if (!w.know?.n && lose.know?.n) w.know = { ...(lose.know || {}), ...(w.know || {}), n: lose.know.n }
+  else if (!w.know && lose.know) w.know = lose.know
+  // tastings: keep every one from both copies
+  const seen = new Set((w.tastings || []).map(tkey)), extra = (other.tastings || []).filter(t => !seen.has(tkey(t)))
+  if (extra.length) {
+    w.tastings = [...(w.tastings || []), ...extra].sort((a, b) => String(a.d).localeCompare(String(b.d)))
+    w.consumed = Math.max(+w.consumed || 0, +other.consumed || 0, w.tastings.length)
+    const last = w.tastings[w.tastings.length - 1]
+    if (last.d > (w.lastDrunk || '')) w.lastDrunk = last.d
+    if (last.score > 0 && !(win.u > other.u && win.rating > 0)) w.rating = last.score
+  }
+  if (!(+w.rating > 0) && +other.rating > 0) w.rating = other.rating
   return w
 }
 // Newest edit of each wine wins; deletions are kept from both sides.

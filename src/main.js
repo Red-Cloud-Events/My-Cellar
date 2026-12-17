@@ -270,10 +270,11 @@ const imgOk = url => new Promise(ok => {
 // Photo memory: when a photo comes from a web link, save our own copy in the cloud right away,
 // so it stays even if the shop changes or removes its picture. The link is kept as a backup.
 function remember(w) {
-  if (!w?.img || DEMO) return
-  delete w.picOff
+  if (!w?.img) return
+  delete w.picOff; w.bu = Date.now()
+  if (DEMO) return
   const url = w.img
-  keepPhoto(w.id, url).then(ok => { if (ok && w.img === url) { w.label = 1; w.u = Date.now(); commit(); render() } })
+  keepPhoto(w.id, url).then(ok => { const c = W(w.id); if (ok && c && c.img === url) { c.label = 1; c.bu = Date.now(); commit(); render() } })
 }
 // Once per launch: copy any photos that are still only web links.
 let backingUp = false
@@ -282,7 +283,7 @@ async function rememberAll() {
   backingUp = true
   let n = 0
   for (const w of S.doc.wines.filter(w => w.img && !w.label)) {
-    if (await keepPhoto(w.id, w.img)) { w.label = 1; w.u = Date.now(); n++ }
+    if (await keepPhoto(w.id, w.img)) { const c = W(w.id); if (c) { c.label = 1; c.bu = Date.now(); n++ } }
   }
   backingUp = false
   if (n) { commit(); render() }
@@ -294,11 +295,12 @@ function autoPhoto(w, force = false) {
   const old = w.img
   return aiPhoto(w, force ? old : '')
     .then(async d => {
-      if (d && d.img !== old && await imgOk(d.img)) { w.img = d.img; w.label = 0; w.pic = { src: d.src, page: d.page, match: d.match }; remember(w); return true }
+      const c = W(w.id) || w
+      if (d && d.img !== old && await imgOk(d.img)) { c.img = d.img; c.label = 0; c.pic = { src: d.src, page: d.page, match: d.match }; remember(c); return true }
       return false
     })
     .catch(e => { console.warn('photo', e.message); return false })
-    .finally(() => { finding.delete(w.id); w.picTry = Date.now(); w.u = Date.now(); commit(); refreshDetail(); render() })
+    .finally(() => { finding.delete(w.id); const c = W(w.id) || w; c.picTry = c.bu = Date.now(); commit(); refreshDetail(); render() })
 }
 
 function autoNotes(w) {
@@ -306,8 +308,8 @@ function autoNotes(w) {
   if (!w || w.know?.m || !aiKey() || writing.has(w.id) || tried.has(w.id)) return
   writing.add(w.id); tried.add(w.id)
   aiDeepen(w, S.doc.wines, S.doc.profile || '')
-    .then(d => { w.know = { ...(w.know || {}), ...d, n: w.know?.n || d.n || '', k: d.k || w.know?.k || '', t: d.t || w.know?.t || '' }; delete w.noteErr; w.u = Date.now(); commit() })
-    .catch(e => { console.warn('notes', e.message); w.noteErr = String(e.message || 'error').slice(0, 120); tried.delete(w.id) })
+    .then(d => { const c = W(w.id) || w; c.know = { ...(c.know || {}), ...d, n: c.know?.n || d.n || '', k: d.k || c.know?.k || '', t: d.t || c.know?.t || '' }; delete c.noteErr; c.bu = Date.now(); commit() })
+    .catch(e => { console.warn('notes', e.message); const c = W(w.id) || w; c.noteErr = String(e.message || 'error').slice(0, 120); tried.delete(w.id) })
     .finally(() => { writing.delete(w.id); refreshDetail(); stack[stack.length - 1]?.el.querySelectorAll('.maker, .tips').forEach(x => x.classList.add('fresh')) })
 }
 
@@ -323,7 +325,7 @@ function wireScore(el, w) {
     el.querySelector('#sv').textContent = ''
     clearTimeout(t)
     t = setTimeout(() => {
-      w.rating = v; w.u = Date.now(); commit(); render()
+      const c = W(w.id) || w; c.rating = v; c.u = Date.now(); commit(); render()
       el.querySelector('#sv').textContent = 'Saved ✓'
     }, 400)
   })
@@ -339,7 +341,7 @@ function tastingSession(id) {
   const sweetDefault = w.type === 'Dessert' ? 85 : w.type === 'Fortified' ? 70 : 25
   const st = { step: 1, hue: hues[1][0], hueC: hues[1][1], depth: 'Medium', nose: 'Medium', dev: 'Youthful', aromas: new Set(),
     sweet: sweetDefault, acidity: 50, tannin: 50, feel: '', alcohol: 50, body: { Light: 20, Medium: 50, Full: 85 }[bodyOf(w)], mousse: 40, finish: 50,
-    ready: '', score: w.rating || 0, notes: '', d: today(), from: inStock(w) ? 'My wine fridge' : '' }
+    ready: '', score: w.rating || 0, notes: '', d: today(), from: inStock(w) ? 'My cellar' : '' }
   const pals = ['sweet', 'acidity', ...(red ? ['tannin'] : []), 'alcohol', 'body', ...(fizz ? ['mousse'] : []), 'finish']
   const STEPS = ['Appearance', 'Nose', 'Palate', 'Conclusion']
   const opts = (key, list, label) => `<div class="opt-h">${label}</div><div class="opts" data-optk="${key}">${list.map(o => `<button data-opt="${esc(o)}" class="${st[key] === o ? 'on' : ''}">${esc(o)}</button>`).join('')}</div>`
@@ -374,7 +376,7 @@ function tastingSession(id) {
       <div class="kicker gold" style="margin-top:22px">Personal impressions</div>
       <textarea id="tsNotes" class="cream-in" rows="4" placeholder="Balance, length, what it reminded you of…">${esc(st.notes)}</textarea>
       <label class="date-l">Date opened<input type="date" id="tsD" value="${st.d}" max="${today()}"></label>
-      ${inStock(w) ? `${opts('from', ['My wine fridge', 'Somewhere else'], 'Where was this bottle?')}<p class="hint">From the fridge: ${w.qty > 1 ? `${w.qty - 1} bottle${w.qty > 2 ? 's' : ''} will stay in it.` : 'it was your last one there.'} Somewhere else: your fridge stays the same.</p>` : ''}` : ''}
+      ${inStock(w) ? `${opts('from', ['My cellar', 'Somewhere else'], 'Where was this bottle?')}<p class="hint">From my cellar: ${w.qty > 1 ? `${w.qty - 1} bottle${w.qty > 2 ? 's' : ''} will stay in your cellar.` : 'it was your last one.'} Somewhere else: your cellar stays the same.</p></p>` : ''}` : ''}
     <div class="t-nav">${st.step > 1 ? '<button class="btn ghost" data-tstep="-1">Back</button>' : '<span></span>'}
       ${st.step < 4 ? `<button class="link" data-tstep="4">Skip to score</button><button class="btn" data-tstep="1">Next</button>` : '<button class="btn" data-tsave>Save tasting</button>'}</div>
   </div>`
@@ -402,19 +404,21 @@ function tastingSession(id) {
       const v = +s.dataset.tstep, was = st.step; st.step = v === 4 ? 4 : Math.min(4, Math.max(1, st.step + v)); redraw(Math.sign(st.step - was)); return
     }
     if (t.closest('[data-tsave]')) {
+      // Save onto the current copy of the wine (the app may have synced while the tasting was open).
+      const x = W(id) || w
       st.notes = el.querySelector('#tsNotes').value.trim()
       st.d = el.querySelector('#tsD').value || today()
-      if (inStock(w) && st.from !== 'Somewhere else') w.qty -= 1
-      w.consumed = (w.consumed || 0) + 1
-      if (!w.lastDrunk || st.d >= w.lastDrunk) w.lastDrunk = st.d
-      w.openedAt = Date.now()
-      w.tastings = [...(w.tastings || []), { d: st.d, hue: st.hue, depth: st.depth, nose: st.nose, dev: st.dev, aromas: [...st.aromas],
+      if (inStock(x) && st.from !== 'Somewhere else') x.qty -= 1
+      x.consumed = (x.consumed || 0) + 1
+      if (!x.lastDrunk || st.d >= x.lastDrunk) x.lastDrunk = st.d
+      x.openedAt = Date.now()
+      x.tastings = [...(x.tastings || []), { d: st.d, hue: st.hue, depth: st.depth, nose: st.nose, dev: st.dev, aromas: [...st.aromas],
         sweet: st.sweet, acidity: st.acidity, tannin: red ? st.tannin : undefined, feel: red && st.feel ? st.feel : undefined, alcohol: st.alcohol,
-        body: st.body, mousse: fizz ? st.mousse : undefined, finish: st.finish, ready: st.ready || undefined, score: st.score, notes: st.notes, where: st.from === 'My wine fridge' ? 'fridge' : 'out', v: 2 }]
-      if (st.score > 0) w.rating = st.score
-      if (st.notes) w.notes = st.notes
-      w.u = Date.now()
-      commit(); autoNotes(w)
+        body: st.body, mousse: fizz ? st.mousse : undefined, finish: st.finish, ready: st.ready || undefined, score: st.score, notes: st.notes, where: st.from === 'My cellar' ? 'fridge' : 'out', v: 2 }]
+      if (st.score > 0) x.rating = st.score
+      if (st.notes) x.notes = st.notes
+      x.u = Date.now()
+      commit(); autoNotes(x)
       closeAll()
       ui.tab = 'tasted'; ui.nextIdx = 0; render(); window.scrollTo(0, 0)
       toast(st.score > 0 ? `Saved: ${fmtScore(st.score)} · ${scoreWord(st.score)}` : 'Tasting saved ✓')
@@ -440,7 +444,7 @@ function wineForm(id) {
   const f = (k, l, t = 'text', x = '') => `<label class="${x}">${l}<input name="${k}" type="${t}" value="${esc(w[k] ?? '')}" ${t === 'number' ? 'inputmode="decimal" step="any" min="0"' : ''} ${['country', 'region', 'grape', 'producer'].includes(k) ? `list="dl-${k}"` : ''}></label>`
   const el = openSheet(`<form class="form" id="wf">
     <div class="t-top"><button type="button" class="icon-btn" data-close aria-label="Close">${I.close}</button><div class="serif t-title">${id ? 'Edit wine' : 'Add a bottle'}</div></div>
-    ${id ? '' : `<div class="full where"><div class="opt-h">Where is this bottle?</div><div class="seg where-seg" id="wWhere"><button type="button" data-where="fridge" class="on">Into my wine fridge</button><button type="button" data-where="drank">I drank it</button></div><small class="where-hint">At home, a restaurant or a friend's. It goes to Tasted, not your fridge.</small><input type="hidden" name="where" value="fridge"></div>`}
+    ${id ? '' : `<div class="full where"><div class="opt-h">Where is this bottle?</div><div class="seg where-seg" id="wWhere"><button type="button" data-where="fridge" class="on">Into my cellar</button><button type="button" data-where="drank">I drank it</button></div><small class="where-hint">At home, a restaurant or a friend's. It goes to Tasted, not your cellar.</small><input type="hidden" name="where" value="fridge"></div>`}
     <div class="finder full">
       <div class="find-row"><input id="fq" type="search" placeholder="Wine name, e.g. Jadot Beaujolais" autocomplete="off" enterkeyhint="search"><button type="button" class="btn small" id="fgo">Find on LCBO</button></div>
       <p class="find-msg">Opens LCBO. Press and hold the bottle photo, tap <i>Copy image address</i>, then paste it below. Not at LCBO? <button type="button" class="link" id="fgoog">Search Google</button></p>
@@ -456,12 +460,12 @@ function wineForm(id) {
     ${f('grape', 'Grape(s)', 'text', 'full')}${f('country', 'Country')}${f('region', 'Region')}
     <label>Body<select name="body"><option value="">Auto (${bodyOf({ ...w, grape: w.grape || '', name: w.name || '', region: w.region || '', producer: w.producer || '' })})</option>${BODIES.map(b => `<option ${w.body === b ? 'selected' : ''}>${b}</option>`).join('')}</select></label>
     ${f('price', 'Price per bottle', 'number')}
-    ${f('qty', 'Bottles in your wine fridge', 'number')}
+    ${f('qty', 'Bottles in stock', 'number')}
     <span></span>
     ${f('drinkFrom', 'Best from (year)', 'number')}${f('drinkBy', 'Best until (year)', 'number')}
     <label class="full">Your notes<textarea name="notes" rows="3">${esc(w.notes || '')}</textarea></label>
     ${['country', 'region', 'grape', 'producer'].map(k => `<datalist id="dl-${k}">${opts(k).map(o => `<option value="${esc(o)}">`).join('')}</datalist>`).join('')}
-    <div class="form-acts full">${id ? `<button type="button" class="btn ghost danger" id="del">${I.trash} Delete</button>` : ''}<button class="btn wide" type="submit" id="wfGo">${id ? 'Save' : 'Add to wine fridge'}</button></div>
+    <div class="form-acts full">${id ? `<button type="button" class="btn ghost danger" id="del">${I.trash} Delete</button>` : ''}<button class="btn wide" type="submit" id="wfGo">${id ? 'Save' : 'Add to cellar'}</button></div>
   </form>`, 'form-sheet')
   el.querySelector('#del')?.addEventListener('click', async () => {
     if (!(await ask(`Delete ${w.name}?`, 'This removes it everywhere.', 'Delete'))) return
@@ -477,17 +481,17 @@ function wineForm(id) {
     el.querySelectorAll('[data-where]').forEach(x => x.classList.toggle('on', x === b))
     form.classList.toggle('drank', drank)
     form.elements.qty.closest('label').hidden = drank
-    el.querySelector('#wfGo').textContent = drank ? 'Save and taste' : 'Add to wine fridge'
+    el.querySelector('#wfGo').textContent = drank ? 'Save and taste' : 'Add to cellar'
   })
   el.querySelector('#fphoto')?.addEventListener('change', async e => {
     const f = e.target.files[0]; if (!f) return
-    try { toast('Uploading photo…'); await uploadLabel(id, await shrinkImage(f)); w.label = 1; delete w.picOff; delete w.img; el.querySelector('#wf').elements.img.value = ''; w.u = Date.now(); commit(); refreshDetail(); render(); toast('Photo saved ✓') }
+    try { toast('Uploading photo…'); await uploadLabel(id, await shrinkImage(f)); w.label = 1; w.bu = Date.now(); delete w.picOff; delete w.img; el.querySelector('#wf').elements.img.value = ''; w.u = Date.now(); commit(); refreshDetail(); render(); toast('Photo saved ✓') }
     catch (err) { toast('Photo not saved: ' + err.message, true) }
   })
   el.querySelector('#fphotoDel')?.addEventListener('click', e => {
     if (w.label) deleteLabel(id).catch(() => {})
     w.label = 0; delete w.img; el.querySelector('#wf').elements.img.value = ''; el.querySelector('#picPrev').innerHTML = ''
-    w.picOff = w.u = Date.now(); commit(); refreshDetail(); render(); e.target.remove(); toast('Photo removed')
+    w.picOff = w.bu = w.u = Date.now(); commit(); refreshDetail(); render(); e.target.remove(); toast('Photo removed')
   })
   el.querySelector('#wf').addEventListener('submit', async e => {
     e.preventDefault()
@@ -508,7 +512,7 @@ function wineForm(id) {
     if (/^https:\/\/\S+$/i.test(link)) { if (link !== tgt.img) { tgt.img = link; tgt.label = 0; remember(tgt) } } else if (!link && id) delete tgt.img
     commit(); closeSheet(); refreshDetail(); render(); if (!id) autoNotes(tgt)
     if (drank) { setTimeout(() => tastingSession(tgt.id), 380); return }
-    toast(id ? 'Saved ✓' : 'Added to your wine fridge ✓')
+    toast(id ? 'Saved ✓' : 'Added to your cellar ✓')
   })
 }
 
@@ -572,7 +576,7 @@ function notesForm(id) {
     <label class="full"><textarea name="notes" rows="7" class="cream-in" placeholder="What did you think?">${esc(w.notes || '')}</textarea></label>
     <div class="form-acts full"><button class="btn wide">Save notes</button></div></form>`, 'form-sheet')
   el.querySelector('#nf').addEventListener('submit', e => {
-    e.preventDefault(); w.notes = e.target.notes.value.trim(); w.u = Date.now(); commit(); closeSheet(); refreshDetail(); render()
+    e.preventDefault(); const c = W(w.id) || w; c.notes = e.target.notes.value.trim(); c.u = Date.now(); commit(); closeSheet(); refreshDetail(); render()
   })
 }
 
@@ -634,7 +638,7 @@ function picFixSheet(id) {
     </div></div>`, 'form-sheet')
   el.querySelector('#pfAgain').addEventListener('click', () => { closeSheet(); findPhotoNow(id) })
   el.querySelector('#pfLink').addEventListener('click', () => { closeSheet(); photoLinkSheet(id) })
-  el.querySelector('#pfDel').addEventListener('click', () => { if (w.label) deleteLabel(id).catch(() => {}); w.label = 0; delete w.img; delete w.pic; w.picTry = Date.now(); w.picOff = w.u = Date.now(); commit(); closeSheet(); refreshDetail(); render(); toast('Photo removed') })
+  el.querySelector('#pfDel').addEventListener('click', () => { if (w.label) deleteLabel(id).catch(() => {}); w.label = 0; delete w.img; delete w.pic; w.picTry = Date.now(); w.picOff = w.bu = w.u = Date.now(); commit(); closeSheet(); refreshDetail(); render(); toast('Photo removed') })
   el.querySelector('[data-photo]').addEventListener('change', () => setTimeout(() => closeSheet(), 50))
 }
 
@@ -647,7 +651,7 @@ function photoLinkSheet(id) {
     <p class="full p small muted">· <b>Save to Photos</b>, come back and tap <b>Add photo</b> on the bottle page, or<br>· <b>Copy image address</b> (or <i>Copy link</i>) and paste it here:</p>
     <label class="full">Photo link<input name="img" type="url" inputmode="url" placeholder="https://…" value="${esc(w.img || '')}" autocomplete="off"></label>
     <div class="form-acts full">${w.img ? '<button type="button" class="btn ghost" id="plDel">Remove link</button>' : ''}<button class="btn wide">Use this photo</button></div></form>`, 'form-sheet')
-  el.querySelector('#plDel')?.addEventListener('click', () => { delete w.img; w.u = Date.now(); commit(); closeSheet(); refreshDetail(); render(); toast('Link removed') })
+  el.querySelector('#plDel')?.addEventListener('click', () => { delete w.img; w.picOff = w.bu = w.u = Date.now(); commit(); closeSheet(); refreshDetail(); render(); toast('Link removed') })
   el.querySelector('#plf').addEventListener('submit', e => {
     e.preventDefault()
     const v = e.target.img.value.trim()
@@ -697,7 +701,7 @@ function menuSheet() {
     <div class="t-top"><button class="icon-btn plain" data-close aria-label="Close menu">${I.close}</button><span class="menu-brand">Decant</span><span></span></div>
     <div class="menu-links">${TABS.map(([k, l]) => `<button data-go="${k}" class="${ui.tab === k ? 'on' : ''}">${l}</button>`).join('')}
       <button class="soft" data-go="add">Add a bottle</button><button class="soft" data-go="account">Account</button></div>
-    <div class="menu-foot"><span>${st} in the fridge</span><span>${drunk} bottles tasted</span></div></nav>`, 'menu-sheet')
+    <div class="menu-foot"><span>${st} in stock</span><span>${drunk} bottles consumed</span></div></nav>`, 'menu-sheet')
 }
 
 // ----- shared AI key -----
@@ -802,7 +806,7 @@ function importSheet() {
     try {
       const { doc, summary } = await importHandover([...files], t => { msg.textContent = t })
       S.doc = doc; commit()
-      msg.innerHTML = `<div class="ok">${I.check}<div><b>Imported</b><small>${summary.wines} wines · ${summary.inStock} in the fridge · ${summary.drunk} bottles tasted · ${summary.scores} scores · ${summary.photos} label photos · ${summary.know} wine notes</small></div></div>
+      msg.innerHTML = `<div class="ok">${I.check}<div><b>Imported</b><small>${summary.wines} wines · ${summary.inStock} in stock · ${summary.drunk} bottles consumed · ${summary.scores} scores · ${summary.photos} label photos · ${summary.know} wine notes</small></div></div>
         <button class="btn wide" data-act="seecellar" style="margin-top:14px">Open my cellar</button>`
       ui.tab = 'home'; render()
     } catch (e) { msg.innerHTML = `<span class="bad">${esc(e.message || e)}</span>` }
@@ -887,7 +891,7 @@ document.addEventListener('change', async e => {
   try {
     toast('Uploading photo…')
     await uploadLabel(id, await shrinkImage(f))
-    w.label = 1; delete w.picOff; delete w.img; delete w.pic; w.u = Date.now(); commit(); refreshDetail(); render(); toast('Photo saved ✓')
+    w.label = 1; w.bu = Date.now(); delete w.picOff; delete w.img; delete w.pic; w.u = Date.now(); commit(); refreshDetail(); render(); toast('Photo saved ✓')
   } catch (err) { toast('Photo not saved: ' + err.message, true) }
 })
 

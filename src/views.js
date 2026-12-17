@@ -72,7 +72,7 @@ export function nextView(doc, idx) {
   const list = nextOrder(doc.wines)
   if (!doc.wines.length) return onboarding()
   if (!list.length) return `<section class="hero"><div class="hero-bar">${menuBtn}<h1 class="title-center">Drink next</h1><span></span></div>
-    <div class="empty-hero">${I.glass}<h2 class="serif">Your wine fridge is empty</h2><p>Add the bottles you put in your wine fridge and they'll queue up here, most urgent first.</p>
+    <div class="empty-hero">${I.glass}<h2 class="serif">Nothing in stock</h2><p>Add the bottles you buy and they'll queue up here, most urgent first.</p>
     <button class="btn" data-act="add">${I.plus} Add a bottle</button></div></section>`
   const i = Math.min(idx, list.length - 1)
   return `<section class="hero next-hero">
@@ -103,7 +103,7 @@ function onboarding() {
   return `<section class="hero onboard">
     <div class="hero-bar">${menuBtn}<span></span><span></span></div>
     <div class="lockup one"><b>Decant</b></div>
-    <p class="lead">Welcome. Your wine fridge is empty.</p>
+    <p class="lead">Welcome. Your cellar is empty.</p>
     <div class="ob-cards">
       <button class="ob" data-act="import"><b>Bring over my old cellar</b><small>Upload the handover zip from the old app: wines, scores and label photos.</small></button>
       <button class="ob" data-act="add"><b>Start fresh</b><small>Add your first bottle by hand.</small></button>
@@ -195,12 +195,12 @@ export function homeView(doc, ui) {
     <div class="hero-bar">${menuBtn}<h1 class="title-center visually-hidden">Home</h1><button class="hero-av" data-act="profile" aria-label="Your profile">${avatar(doc.me || {}, 'sm')}</button></div>
     <div class="lockup one"><b>Decant</b></div>
     <button class="hero-hi" data-act="profile">Welcome back, <b>${esc(doc.me?.name || 'friend')}</b></button>
-    <div class="home-stats"><div><b>${stockN}</b><span>In the fridge</span></div><div><b>${bottles}</b><span>Tasted</span></div><div><b>${all.length}</b><span>Regions</span></div></div>
+    <div class="home-stats"><div><b>${stockN}</b><span>In stock</span></div><div><b>${bottles}</b><span>Consumed</span></div><div><b>${all.length}</b><span>Regions</span></div></div>
   </section>
   <section class="pad">
     ${meBlock(doc, W, ui)}
     <div class="home-btns">
-      <button class="hb" data-goto="cellar"><span class="hb-t">Cellar</span><small>${plural(stockN, 'bottle')} in your wine fridge</small><i>→</i></button>
+      <button class="hb" data-goto="cellar"><span class="hb-t">Cellar</span><small>${plural(stockN, 'bottle')} in stock</small><i>→</i></button>
       <button class="hb" data-goto="tasted"><span class="hb-t">Tasted</span><small>${plural(sum(W, nbOf), 'bottle')} · ${plural(W.length, 'wine')}</small><i>→</i></button>
     </div>
     ${drinkNext(doc, ui)}
@@ -243,7 +243,7 @@ export function wineCard(w) {
   const right = w.rating > 0
     ? `<b class="score">${fmtScore(w.rating)}</b><i class="word">${scoreWord(w.rating)}</i>`
     : inStock(w)
-      ? `<span class="pill">${w.qty} in the fridge</span><i class="word">${r.state === 'young' ? 'Ready ' + r.from : r.state === 'past' ? 'Drink now' : r.state === 'soon' ? 'Drink soon' : 'Ready'}</i>`
+      ? `<span class="pill">${w.qty} in stock</span><i class="word">${r.state === 'young' ? 'Ready ' + r.from : r.state === 'past' ? 'Drink now' : r.state === 'soon' ? 'Drink soon' : 'Ready'}</i>`
       : `<span class="pill dim">Not scored</span>`
   return `<article class="wcard nopic" data-open="${esc(w.id)}" tabindex="0">
     <div class="wbody">
@@ -265,7 +265,7 @@ export function cellarView(doc, ui) {
   const types = TYPES.filter(t => byStatus.some(w => w.type === t))
   const nf = FKEYS.filter(([k]) => ui[k]).length + (ui.type ? 1 : 0) + (ui.q ? 1 : 0)
   let body
-  if (!L.length) body = `<div class="empty">${ui.status === 'in' && !nf ? 'Nothing in your wine fridge right now.<br>Tap <b>+</b> to add a bottle.' : 'No wines match.'}</div>`
+  if (!L.length) body = `<div class="empty">${ui.status === 'in' && !nf ? 'Nothing in stock right now.<br>Tap <b>+</b> to add a bottle.' : 'No wines match.'}</div>`
   else if (ui.group) {
     const g = {}
     L.forEach(w => { const k = fval(w, ui.group) || 'Other'; (g[k] = g[k] || []).push(w) })
@@ -277,7 +277,7 @@ export function cellarView(doc, ui) {
     <div class="hero-bar">${menuBtn}<button class="text-btn" data-act="filters" aria-label="Filters and sorting">Filter${FKEYS.some(([k]) => ui[k]) || ui.group ? '<i class="badge-dot"></i>' : ''}</button></div>
     <h1 class="giant">Cellar</h1>
     <div class="hero-split"><div>
-      <div class="kicker">In your wine fridge</div>
+      <div class="kicker">In stock</div>
       <div class="bignum">${n}<span>${n === 1 ? 'bottle' : 'bottles'}</span></div></div>
       ${val ? `<div class="side-num"><div class="kicker dim">Value</div><div class="mid">${money(val, doc.currency)}</div></div>` : ''}
     </div>
@@ -286,8 +286,8 @@ export function cellarView(doc, ui) {
   </section>
   <section class="pad">
     ${ui.status === 'in' && !nf ? peakPlanner(st, ui) : ''}
-    <div class="seg" id="stSeg">${[['in', 'In the fridge'], ['out', 'Tasted'], ['all', 'All']].map(([k, l]) => `<button data-k="${k}" class="${ui.status === k ? 'on' : ''}">${l}</button>`).join('')}</div>
-    <label class="search">${I.search}<input type="search" id="fQ" placeholder="Search wine, vintage, region…" value="${esc(ui.q)}" autocomplete="off"></label>
+    <div class="seg" id="stSeg">${[['in', 'In stock'], ['out', 'Tasted'], ['all', 'All']].map(([k, l]) => `<button data-k="${k}" class="${ui.status === k ? 'on' : ''}">${l}</button>`).join('')}</div>
+    <label class="search">${I.search}<input type="search" id="fQ" placeholder="Search collection, vintage, region…" value="${esc(ui.q)}" autocomplete="off"></label>
     ${types.length > 1 ? `<div class="chips" id="typeChips"><button data-t="" class="${!ui.type ? 'on' : ''}">All wines</button>${types.map(t => `<button data-t="${t}" class="${ui.type === t ? 'on' : ''}">${t}</button>`).join('')}</div>` : ''}
     <div class="count">${plural(L.length, 'wine')}${nf ? ` · <a href="#" data-act="clear">clear filters</a>` : ''}</div>
     <div class="list">${body}</div>
@@ -439,7 +439,7 @@ function bars(rows, fmt, colFn) {
 export function tastedView(doc, ui) {
   const W = doc.wines.filter(w => w.consumed > 0)
   if (!W.length) return `<section class="hero"><div class="hero-bar">${menuBtn}<span></span></div><h1 class="giant">Tasted</h1>
-    <div class="empty-hero">${I.star}<h2 class="serif">No tastings yet</h2><p>Every bottle you drink lands here with your score: from your wine fridge, at a restaurant or at a friend's. Tap <b>+</b> and choose <b>I drank it</b>.</p></div></section>`
+    <div class="empty-hero">${I.star}<h2 class="serif">No tastings yet</h2><p>Open a bottle from <b>Drink next</b> or your Cellar and it will appear here with your score.</p></div></section>`
   const nb = w => w.consumed || 0
   const bottles = sum(W, nb), R = W.filter(w => w.rating > 0), sumB = ws => sum(ws, nb)
   const countries = new Set(W.map(w => w.country).filter(Boolean)), regions = new Set(W.map(w => w.region).filter(Boolean))
@@ -470,7 +470,7 @@ export function tastedView(doc, ui) {
 
   return `<section class="hero band tasted-hero">
     <div class="hero-bar">${menuBtn}<h1 class="title-center">Tasted</h1><span></span></div>
-    <div class="hero-split"><div><div class="kicker">Bottles tasted, anywhere</div><div class="bignum">${bottles}<span>bottles</span></div></div>
+    <div class="hero-split"><div><div class="kicker">Bottles consumed</div><div class="bignum">${bottles}<span>bottles</span></div></div>
       ${R.length ? `<div class="side-num"><div class="kicker dim">Avg score</div><div class="mid">${avg(R.map(w => w.rating)).toFixed(1)}</div></div>` : ''}</div>
     <p class="insight"><b>${op}%</b> Old World. Your go-to is <b>${esc(topR?.k || '–')}</b>${topG ? `, mostly <b>${esc(topG.k)}</b>` : ''}.${best ? ` Top score: <b>${esc(best.name)}</b> (${fmtScore(best.rating)}).` : ''}</p>
   </section>
@@ -537,8 +537,8 @@ export function detailView(w, doc, writing = false, finding = false) {
   const last = (w.tastings || []).slice(-1)[0]
   const facts = [
     ['Grape', w.grape], ['Body', bodyOf(w)], ['Price', w.price ? money(w.price, doc.currency) : ''],
-    ['In your fridge', w.qty ? String(w.qty) : '0'], ['Tasted', w.consumed ? plural(w.consumed, 'bottle') : ''],
-    ['Last tasted', fmtDate(w.lastDrunk)],
+    ['In stock', w.qty ? String(w.qty) : '0'], ['Consumed', w.consumed ? plural(w.consumed, 'bottle') : ''],
+    ['Last consumed', fmtDate(w.lastDrunk)],
     ['Community', w.ct ? w.ct + ' / 100' : ''], ['Added', fmtDate(w.added)],
   ].filter(f => f[1])
   return `<div class="detail">
@@ -574,7 +574,7 @@ export function detailView(w, doc, writing = false, finding = false) {
       </div>
       ${k.k ? `<div class="card"><div class="card-h">Information</div><p class="p">${esc(k.k)}</p></div>` : ''}
       ${k.t || k.p || k.s || k.c ? `<div class="card"><div class="card-h">For your palate</div>${k.t ? `<p class="p">${esc(k.t)}</p>` : ''}
-        ${k.p || k.s || k.c ? `<dl class="tips">${[['Pair with', k.p], ['Serve', k.s], ['Keeping it', k.c]].filter(x => x[1]).map(([a, b]) => `<div><dt>${a}</dt><dd>${esc(b)}</dd></div>`).join('')}</dl>` : ''}</div>` : ''}
+        ${k.p || k.s || k.c ? `<dl class="tips">${[['Pair with', k.p], ['Serve', k.s], ['In your cellar', k.c]].filter(x => x[1]).map(([a, b]) => `<div><dt>${a}</dt><dd>${esc(b)}</dd></div>`).join('')}</dl>` : ''}</div>` : ''}
       <div class="card facts">${facts.map(([a, b]) => `<div><span>${a}</span><b>${esc(b)}</b></div>`).join('')}</div>
       ${(w.tastings || []).length ? `<div class="card"><div class="card-h">Your tastings</div>
         ${[...w.tastings].reverse().map(t => `<div class="trow"><div><b>${fmtDate(t.d)}</b>${t.score > 0 ? `<span class="lscore sm">${fmtScore(t.score)}</span>` : ''}</div>
@@ -591,7 +591,7 @@ export function detailView(w, doc, writing = false, finding = false) {
     <div class="d-actions">
       ${inStock(w)
         ? `<button class="btn wide" data-taste="${esc(w.id)}">Open &amp; taste</button><button class="btn ghost" data-addbottle="${esc(w.id)}" aria-label="Add one bottle">${I.plus}1</button>`
-        : `<button class="btn wide" data-addbottle="${esc(w.id)}">Add to wine fridge</button><button class="btn ghost" data-taste="${esc(w.id)}">Log tasting</button>`}
+        : `<button class="btn wide" data-addbottle="${esc(w.id)}">Add to cellar</button><button class="btn ghost" data-taste="${esc(w.id)}">Log tasting</button>`}
     </div>
   </div>`
 }
