@@ -912,3 +912,9 @@ svg:has(.rg.on) .rg:not(.on) { opacity: .4 }
   .home-hero.has-photo { min-height: 46vh }
 }
 .note-err small { display: block; font: 400 12px var(--sans); font-style: normal; margin: 6px 0 8px; opacity: .8 }
+.key-box { margin-top: 12px; display: grid; gap: 10px }
+.key-on { display: flex; gap: 12px; align-items: flex-start }
+.key-on b { display: block; font: 500 14px var(--sans) } .key-on small { display: block; margin-top: 2px }
+.key-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--sage); margin-top: 5px; flex: none }
+.key-dot.bad, .key-dot.denied { background: var(--accent) } .key-dot.checking { animation: mc-dot 1.2s var(--ease-glide) infinite }
+.key-box .form-acts { margin: 0 }

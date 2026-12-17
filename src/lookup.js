@@ -215,3 +215,16 @@ export async function aiPhoto(w, avoid = '') {
   if (!d.found || !/^https:\/\/[^\s"<>]+$/i.test(url)) return null
   return { img: url, src: clean(d.source).slice(0, 30), page: /^https:\/\/[^\s"<>]+$/i.test(clean(d.page)) ? clean(d.page) : '', match: d.match }
 }
+
+// Quick check that a key is accepted (lists one model: no cost).
+export async function testKey(key) {
+  const { default: Anthropic } = await import('@anthropic-ai/sdk')
+  const client = new Anthropic({ apiKey: key, dangerouslyAllowBrowser: true, maxRetries: 1 })
+  try { await client.models.retrieve('claude-opus-5-5'); return 'ok' }
+  catch (e) {
+    if (e instanceof Anthropic.AuthenticationError) return 'bad'
+    if (e instanceof Anthropic.PermissionDeniedError) return 'denied'
+    if (e instanceof Anthropic.APIConnectionError) return 'offline'
+    return 'unknown'
+  }
+}

@@ -1,7 +1,7 @@
 import { S, DEMO, onChange, loadLocal, adoptLocal, migrateLabels, clearLocal, pull, commit, setOwner, uploadLabel, deleteLabel, shrinkImage } from './store.js'
 import { nextView, nextBody, nextOrder, cellarView, tastedView, detailView, homeView, avatar, AVATARS, topRegions, VINT_YEARS, vintageChart, homeMap, regionPoints, regionPanel, regionChips, FKEYS, fval, scene, photoLinks, pic } from './views.js'
 import { importHandover } from './importer.js'
-import { aiFill, aiKey, AI_KEY, aiDeepen, aiStyle, aiVintages, aiPhoto } from './lookup.js'
+import { aiFill, aiKey, AI_KEY, aiDeepen, aiStyle, aiVintages, aiPhoto, testKey } from './lookup.js'
 import { mountRegionMap } from './regionmap.js'
 import { reveal, countUp, pills, flipCapture, flipPlay, barCapture, barPlay, zoomSvg, scrollChrome, softImages, swipeToClose, reduced } from './motion.js'
 import { TYPES, BODIES, esc, uid, today, scoreWord, fmtScore, aromasFor, aromaGroups, huesFor, hueAt, DEPTH, NOSE_INT, DEVELOP, TANNIN_FEEL, READY, PALATE, palWord, bodyOf, inStock } from './wine.js'
@@ -693,6 +693,28 @@ function pinChangeSheet() {
   })
 }
 
+// The key panel: says plainly whether a key is saved, and checks it works.
+const keyBox = (state = '') => aiKey()
+  ? `<div class="key-on"><span class="key-dot ${state}"></span><span><b>${{ bad: 'Key not accepted', denied: 'Key not allowed', offline: 'Saved · could not check (offline)', checking: 'Checking the key…' }[state] || 'Key saved'}</b><small>${state === 'bad' || state === 'denied' ? 'Make a new key in the Claude Console and save it here.' : DEMO ? 'On this device.' : 'Shared with all your devices. Ends in …' + esc(aiKey().slice(-4))}</small></span></div>
+     <div class="form-acts"><button type="button" class="btn ghost small" id="aiTest">Check it works</button><button type="button" class="btn ghost small" id="aiDel">Remove key</button></div>`
+  : `<div class="find-row"><input id="aiKey" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Paste your key (sk-ant-…)"></div>
+     <button type="button" class="btn full" id="aiSave">Save key</button>`
+function wireKey(el) {
+  const box = el.querySelector('#keyBox'), draw = st => { box.innerHTML = keyBox(st); wireKey(el) }
+  const check = async () => { draw('checking'); const r = await testKey(aiKey()); draw(r === 'ok' ? 'ok' : r); if (r === 'ok') toast('The key works ✓') }
+  box.querySelector('#aiSave')?.addEventListener('click', () => {
+    const v = box.querySelector('#aiKey').value.replace(/\s+/g, '')
+    if (!v) return toast('Paste the key first.', true)
+    if (!/^sk-ant-/.test(v)) return toast('That does not look like a Claude key (it starts with sk-ant-).', true)
+    localStorage.setItem(AI_KEY, v); shareKey(v); toast(DEMO ? 'Key saved ✓' : 'Key saved for all your devices ✓'); check()
+  })
+  box.querySelector('#aiTest')?.addEventListener('click', check)
+  box.querySelector('#aiDel')?.addEventListener('click', async () => {
+    if (!(await ask('Remove the key?', 'The AI helper stops on every device until a key is saved again.', 'Remove'))) return
+    localStorage.removeItem(AI_KEY); shareKey(''); draw(); toast('Key removed')
+  })
+}
+
 // ----- settings -----
 function settingsSheet() {
   const el = openSheet(`<div class="form"><div class="t-top"><button class="icon-btn" data-close aria-label="Close">${I.close}</button><div class="serif t-title">Account</div></div>
@@ -701,20 +723,14 @@ function settingsSheet() {
     <div class="card full hero-set"><b>Welcome picture</b><small>Shown on the sign-in screen. Kept on this phone only.</small>
       <div class="form-acts"><label class="btn ghost small">Choose picture<input type="file" accept="image/*" id="heroPick" hidden></label>${welcomePic() ? '<button class="btn ghost small" data-act="heroclear">Use the default</button>' : ''}</div></div>
     <div class="card full hero-set"><b>AI helper</b><small>Reads wine labels, fills in details, and writes each bottle's winemaker, pairing and region notes automatically (looking up the winery online). Uses your Claude API key (from console.anthropic.com). Save it once: every device that knows the PIN uses it. Each bottle costs a few cents.</small>
-      <div class="find-row" style="margin-top:10px"><input id="aiKey" type="password" autocomplete="off" placeholder="sk-ant-…" value="${aiKey() ? '••••••••' : ''}"><button class="btn ghost small" id="aiSave">${aiKey() ? 'Remove' : 'Save'}</button></div></div>
+      <div class="key-box" id="keyBox">${keyBox()}</div></div>
     <button class="btn ghost full left" data-act="missingpics">${I.camera} Bottles without a photo (${S.doc.wines.filter(w => !w.label && !w.img).length})</button>
     <button class="btn ghost full left" data-act="import">${I.upload} Import from the old app</button>
     <button class="btn ghost full left" data-act="export">${I.download} Download a backup</button>
     <label class="btn ghost full left">${I.upload} Restore from a backup<input type="file" accept=".json,application/json" id="restore" hidden></label>
     <div class="card full tip"><b>Use it like an app</b><small>iPhone: open in Safari, tap Share, then <i>Add to Home Screen</i>. Android: Chrome menu, then <i>Install app</i>.</small></div>
     ${DEMO ? '' : `<button class="btn ghost full left" data-act="pinchange">Change PIN</button><button class="btn ghost full left danger" data-act="logout">${I.out} Lock this device</button>`}</div>`, 'form-sheet')
-  el.querySelector('#aiSave').addEventListener('click', e => {
-    const inp = el.querySelector('#aiKey')
-    if (aiKey()) { localStorage.removeItem(AI_KEY); shareKey(''); inp.value = ''; e.target.textContent = 'Save'; return toast('AI key removed from all devices') }
-    const v = inp.value.trim()
-    if (!/^sk-ant-/.test(v)) return toast('That does not look like a Claude key (it starts with sk-ant-).', true)
-    localStorage.setItem(AI_KEY, v); shareKey(v); inp.value = '••••••••'; e.target.textContent = 'Remove'; toast(DEMO ? 'AI key saved on this device ✓' : 'AI key saved for all your devices ✓')
-  })
+  wireKey(el)
   el.querySelector('#profile').addEventListener('change', e => { S.doc.profile = e.target.value.trim(); commit(); toast('Saved ✓') })
   el.querySelector('#heroPick').addEventListener('change', async e => {
     const f = e.target.files[0]; if (!f) return
