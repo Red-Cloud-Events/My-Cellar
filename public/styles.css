@@ -907,9 +907,20 @@ svg:has(.rg.on) .rg:not(.on) { opacity: .4 }
 .hb:hover, .hb:active, .hb:focus-visible { box-shadow: -12px 0 0 var(--sage), 12px 0 0 var(--sage) }
 
 /* ---------- iPad ---------- */
+/* The whole app scales up so text, buttons and cards are iPad-sized, not a phone strip. */
 @media (min-width: 768px) {
-  .screen, .sheet-in { max-width: 720px }
-  .home-hero.has-photo { min-height: 46vh }
+  html { --z: 1.25; zoom: var(--z) }
+  .screen, .sheet-in { max-width: 600px }
+  .home-hero.has-photo { min-height: calc(42vh / var(--z)) }
+  body, .screen, .menu, .auth { min-height: calc(100vh / var(--z)) }
+  .welcome.cover, .cover-in { min-height: calc(100dvh / var(--z)) }
+  .hscroll { margin: 0; padding-left: 0; padding-right: 0 }
+  /* Home cover photo runs edge to edge; its text stays in the column */
+  .home-hero { margin-inline: calc(50% - 50vw / var(--z)); padding-inline: calc(50vw / var(--z) - 50%) }
+}
+@media (min-width: 1100px) {
+  html { --z: 1.32 }
+  .screen, .sheet-in { max-width: 700px }
 }
 .note-err small { display: block; font: 400 12px var(--sans); font-style: normal; margin: 6px 0 8px; opacity: .8 }
 .key-box { margin-top: 12px; display: grid; gap: 10px }
