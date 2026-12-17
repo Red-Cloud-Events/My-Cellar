@@ -576,7 +576,7 @@ export function detailView(w, doc, writing = false, finding = false) {
           ${t.aromas?.length ? `<small>${esc(t.aromas.join(', '))}</small>` : ''}${t.ready ? `<small class="t-ready">${esc(t.ready)}</small>` : ''}
           ${t.notes ? `<p>“${esc(t.notes)}”</p>` : ''}</div>`).join('')}</div>` : ''}
       ${k.m ? `<section class="maker"><div class="eyebrow spaced">The winemaker</div><h2 class="serif">${esc(w.producer || H.title)}</h2><p class="p">${esc(k.m)}</p>${/^https:\/\/[^\s"<>]+$/.test(k.w || '') ? `<a class="link-out" href="${esc(k.w)}" target="_blank" rel="noopener">Visit the winery</a>` : ''}</section>`
-        : writing ? `<p class="writing">Looking up the winemaker…</p>` : w.noteErr ? `<p class="note-err">The notes could not be written just now.<button class="link" data-renotes="${esc(w.id)}">Try again</button></p>` : ''}
+        : writing ? `<p class="writing">Looking up the winemaker…</p>` : w.noteErr ? `<p class="note-err">The notes could not be written just now.<small>${esc(w.noteErr)}</small><button class="link" data-renotes="${esc(w.id)}">Try again</button></p>` : ''}
       ${w.region || w.country ? `<section class="region-card"><div class="eyebrow spaced">The region</div>
         <div class="regmap" data-regmap></div>
         <div class="rm-cap"><h2 class="serif">${esc(regionOnly(w) || w.country)}</h2><span class="rm-coord">${esc(regionOnly(w) && w.country ? w.country : '')}</span></div>

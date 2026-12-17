@@ -39,12 +39,26 @@ const toB64 = blob => new Promise((ok, no) => {
   r.onload = () => ok(String(r.result).split(',')[1]); r.onerror = no; r.readAsDataURL(blob)
 })
 
-async function ask({ system, content, schema, effort = 'low', tools }) {
+// One request at a time: a new Claude account has a low per-minute limit, and the photo, notes,
+// style and vintage requests used to fire together and get turned away.
+let chain = Promise.resolve()
+function ask(opts) { const p = chain.then(() => askNow(opts)); chain = p.catch(() => {}); return p }
+function readJson(res) {
+  const blocks = res.content
+  const lastTool = blocks.map(b => b.type).lastIndexOf('web_search_tool_result')
+  const tail = blocks.slice(lastTool + 1).filter(b => b.type === 'text').map(b => b.text).join('')
+  for (const t of [tail, blocks.filter(b => b.type === 'text').map(b => b.text).slice(-1)[0] || '']) { try { return JSON.parse(t) } catch {} }
+  const all = blocks.filter(b => b.type === 'text').map(b => b.text).join('')
+  const a = all.indexOf('{'), z = all.lastIndexOf('}')
+  if (a >= 0 && z > a) { try { return JSON.parse(all.slice(a, z + 1)) } catch {} }
+  throw new Error('The AI answer was cut off. Try again.')
+}
+async function askNow({ system, content, schema, effort = 'low', tools }) {
   const key = aiKey()
   if (!key) throw Object.assign(new Error('Add your AI key in Account first.'), { code: 'nokey' })
   // The key belongs to the person using the app and never leaves their device except to Anthropic.
   const { default: Anthropic } = await import('@anthropic-ai/sdk')
-  const client = new Anthropic({ apiKey: key, dangerouslyAllowBrowser: true })
+  const client = new Anthropic({ apiKey: key, dangerouslyAllowBrowser: true, maxRetries: 4 })
   const messages = [{ role: 'user', content }]
   const send = (withTools) => client.beta.messages.create({
     model: 'claude-opus-5-5',
@@ -78,10 +92,7 @@ async function ask({ system, content, schema, effort = 'low', tools }) {
   if (res.stop_reason === 'pause_turn') throw new Error('The AI took too long. Try again later.')
   if (res.stop_reason === 'refusal') throw new Error('The AI could not help with this one.')
   if (res.stop_reason === 'max_tokens') throw new Error('The AI answer was cut off. Try again.')
-  const texts = res.content.filter(b => b.type === 'text').map(b => b.text)
-  const txt = texts[texts.length - 1]
-  try { return JSON.parse(txt) } catch {}
-  try { return JSON.parse(texts.join('')) } catch { throw new Error('The AI answer was cut off. Try again.') }
+  return readJson(res)
 }
 
 export async function aiFill({ text = '', image = null }) {
@@ -103,8 +114,9 @@ export async function aiFill({ text = '', image = null }) {
 const DEEP = {
   type: 'object',
   additionalProperties: false,
-  required: ['information', 'palate', 'pairing', 'serving', 'compare', 'winemaker', 'website', 'region', 'lat', 'lon'],
+  required: ['tasting', 'information', 'palate', 'pairing', 'serving', 'compare', 'winemaker', 'website', 'region', 'lat', 'lon'],
   properties: {
+    tasting: { type: 'string', description: 'one or two sentences: how this wine typically smells and tastes (fruit, structure, finish)' },
     information: { type: 'string', description: '2-3 sentences: the appellation and its rules or rank, the style, and what the vintage was like' },
     palate: { type: 'string', description: '2-3 sentences: how it tastes and evolves in the glass, written for this drinker' },
     pairing: { type: 'string', description: 'two or three specific dishes, as a short phrase' },
@@ -124,10 +136,10 @@ export async function aiDeepen(w, wines, profile = '') {
   const others = wines.filter(x => x !== w).slice(0, 60).map(fmt).join('; ')
   const text = `The bottle: ${fmt(w)}. Type: ${w.type || '?'}. Grape: ${w.grape || '?'}. Region: ${[w.region, w.country].filter(Boolean).join(', ') || '?'}.${w.know?.n ? ' Typical note: ' + w.know.n : ''}
 Other wines in this cellar and tasting log: ${others || 'none yet'}.${profile ? '\nWhat this drinker likes: ' + profile : ''}`
-  const d = await ask({ system: DEEP_PROMPT, content: [{ type: 'text', text }], schema: DEEP, effort: 'medium', tools: [{ type: 'web_search_20260318', name: 'web_search', max_uses: 5 }] })
+  const d = await ask({ system: DEEP_PROMPT, content: [{ type: 'text', text }], schema: DEEP, effort: 'medium', tools: [{ type: 'web_search_20260318', name: 'web_search', max_uses: 3 }] })
   const ok = (n, lo, hi) => typeof n === 'number' && n >= lo && n <= hi
   return {
-    k: clean(d.information), t: clean(d.palate), p: clean(d.pairing), s: clean(d.serving), c: clean(d.compare),
+    n: clean(d.tasting), k: clean(d.information), t: clean(d.palate), p: clean(d.pairing), s: clean(d.serving), c: clean(d.compare),
     m: clean(d.winemaker), r: clean(d.region), w: /^https:\/\/[^\s"<>]+$/.test(clean(d.website)) ? clean(d.website) : '', ...(ok(d.lat, -90, 90) && ok(d.lon, -180, 180) && (d.lat || d.lon) ? { ll: [d.lon, d.lat] } : {}),
   }
 }

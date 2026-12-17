@@ -911,3 +911,4 @@ svg:has(.rg.on) .rg:not(.on) { opacity: .4 }
   .screen, .sheet-in { max-width: 720px }
   .home-hero.has-photo { min-height: 46vh }
 }
+.note-err small { display: block; font: 400 12px var(--sans); font-style: normal; margin: 6px 0 8px; opacity: .8 }

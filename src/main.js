@@ -282,11 +282,11 @@ function autoPhoto(w, force = false) {
 }
 
 function autoNotes(w) {
-  if (w && !w.label && !w.img) autoPhoto(w)
+  if (w && !w.label && !w.img) setTimeout(() => autoPhoto(w), 0)
   if (!w || w.know?.m || !aiKey() || writing.has(w.id) || tried.has(w.id)) return
   writing.add(w.id); tried.add(w.id)
   aiDeepen(w, S.doc.wines, S.doc.profile || '')
-    .then(d => { w.know = { ...(w.know || {}), ...d, k: d.k || w.know?.k || '', t: d.t || w.know?.t || '' }; delete w.noteErr; w.u = Date.now(); commit() })
+    .then(d => { w.know = { ...(w.know || {}), ...d, n: w.know?.n || d.n || '', k: d.k || w.know?.k || '', t: d.t || w.know?.t || '' }; delete w.noteErr; w.u = Date.now(); commit() })
     .catch(e => { console.warn('notes', e.message); w.noteErr = String(e.message || 'error').slice(0, 120); tried.delete(w.id) })
     .finally(() => { writing.delete(w.id); refreshDetail(); stack[stack.length - 1]?.el.querySelectorAll('.maker, .tips').forEach(x => x.classList.add('fresh')) })
 }
