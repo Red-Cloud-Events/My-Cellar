@@ -94,7 +94,7 @@ export async function aiFill({ text = '', image = null }) {
   return {
     name: clean(d.name), producer: clean(d.producer), vintage: yr(d.vintage),
     type: TYPES.includes(d.type) ? d.type : '', grape: clean(d.grape), country: clean(d.country),
-    region: clean(d.region), body: BODIES.includes(d.body) ? d.body : '',
+    region: clean(d.region).replace(new RegExp(',\\s*' + clean(d.country).replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '$', 'i'), ''), body: BODIES.includes(d.body) ? d.body : '',
     drinkFrom: yr(d.drinkFrom), drinkBy: yr(d.drinkBy), tastingNote: clean(d.tastingNote),
   }
 }

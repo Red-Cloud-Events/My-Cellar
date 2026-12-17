@@ -1,8 +1,4 @@
-import {
-  getUser, login, logout, signup, handleAuthCallback, acceptInvite,
-  requestPasswordRecovery, updateUser, MissingIdentityError,
-} from '@netlify/identity'
-import { S, DEMO, onChange, loadLocal, clearLocal, pull, commit, setOwner, uploadLabel, deleteLabel, shrinkImage } from './store.js'
+import { S, DEMO, onChange, loadLocal, adoptLocal, migrateLabels, clearLocal, pull, commit, setOwner, uploadLabel, deleteLabel, shrinkImage } from './store.js'
 import { nextView, nextBody, nextOrder, cellarView, tastedView, detailView, homeView, avatar, AVATARS, topRegions, VINT_YEARS, vintageChart, homeMap, regionPoints, regionPanel, regionChips, FKEYS, fval, scene, photoLinks, pic } from './views.js'
 import { importHandover } from './importer.js'
 import { aiFill, aiKey, AI_KEY, aiDeepen, aiStyle, aiVintages, aiPhoto } from './lookup.js'
@@ -43,14 +39,14 @@ function toast(msg, bad) {
 
 // ---------- sync status ----------
 function statusText() {
-  return { syncing: 'Syncing…', saving: 'Saving…', synced: 'Saved to your account', offline: 'Offline: saved on this device', error: 'Not saved yet: ' + S.error, signedout: 'Signed out', demo: window.MC_NOLOGIN ? 'Saved on this device only' : 'Preview: saved in this browser only' }[S.status] || ''
+  return { syncing: 'Syncing…', saving: 'Saving…', synced: 'Saved · shared with your devices', offline: 'Offline: saved on this device for now', error: 'Not saved yet: ' + S.error, locked: 'Locked', demo: window.MC_NOLOGIN ? 'Saved on this device only' : 'Preview: saved in this browser only' }[S.status] || ''
 }
 let lastStatus = ''
 onChange(() => {
   const el = $('#sync')
   if (el) { el.textContent = statusText(); el.className = 'sync ' + S.status }
-  if (S.status === 'error' && lastStatus !== 'error') toast('Could not save to your account. Will retry.', true)
-  if (S.status === 'signedout' && user) { user = null; render() }
+  if (S.status === 'error' && lastStatus !== 'error') toast('Could not save to the cloud. Will retry.', true)
+  if (S.status === 'locked' && user) { user = null; closeAll(); pinView() }
   lastStatus = S.status
 })
 
@@ -61,74 +57,54 @@ function welcomePic() { try { return localStorage.getItem(HERO_KEY) || window.MC
 // Name shown until the person sets their own in Profile.
 const DEFAULT_NAME = 'Nick'
 
-// Opening screen when sign-in is off: the welcome picture and one button.
-function welcomeView() {
+// Opening screen: the welcome picture, then the PIN (or one button once this device knows it).
+let pinMode = 'enter', pinFirst = ''
+function welcomeView(withPin = false) {
   const hero = welcomePic()
   const name = (S.doc.me?.name || '').trim() || DEFAULT_NAME
-  app.innerHTML = `<main class="auth welcome cover">
+  const title = { enter: 'Enter your PIN', setup: 'Choose a 4-digit PIN', confirm: 'Type it once more' }[pinMode]
+  app.innerHTML = `<main class="auth welcome cover${withPin ? ' has-pin' : ''}">
     ${hero ? `<img class="cover-pic" src="${esc(hero)}" alt="">` : scene()}
     <div class="cover-in">
       <span class="cover-hi">Welcome back${name ? `, <b>${esc(name)}</b>` : ''}</span>
       <div class="lockup one"><b>Decant</b></div>
       <p class="cover-blurb">Every bottle you own, the moment to open it,<br>and why you loved it.</p>
-      <button class="btn enter" data-act="enter">Enter the cellar</button>
+      ${withPin ? `<div class="pin" id="pin"><div class="pin-t">${title}</div>
+        <div class="pin-dots" id="pinDots">${'<i></i>'.repeat(4)}</div><div class="pin-msg" id="pinMsg">${pinMode === 'setup' ? 'Only Nick and the people he trusts need this.' : ''}</div>
+        <div class="pin-pad">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<button data-pin="${n}">${n}</button>`).join('')}<span></span><button data-pin="0">0</button><button data-pin="del" aria-label="Delete">${I.back}</button></div></div>`
+      : '<button class="btn enter" data-act="enter">Enter the cellar</button>'}
     </div></main>`
 }
-
-// ---------- auth screens ----------
-function authView(mode = 'login', msg = '') {
-  const t = {
-    login: ['Sign in', 'Sign in'], signup: ['Create your account', 'Create account'],
-    forgot: ['Reset password', 'Email me a reset link'], reset: ['Choose a new password', 'Save password'],
-    invite: ['Welcome. Choose a password', 'Create account'],
-  }[mode]
-  app.innerHTML = `<main class="auth">
-    ${(hero => hero ? `<div class="auth-band photo"><img class="hero-pic" src="${esc(hero)}" alt="">` : `<div class="auth-band band">${scene()}`)(welcomePic())}
-      <div class="lockup one"><b>Decant</b></div>
-      <p class="lead">Your bottles. Your palate.</p>
-    </div>
-    ${DEMO ? '<p class="demo-note">Preview: any email and password will do. Nothing leaves this browser.</p>' : ''}
-    <form id="authForm" class="auth-card" data-mode="${mode}">
-      <h2 class="serif">${t[0]}</h2>
-      ${['login', 'signup', 'forgot'].includes(mode) ? `<label>Email<input name="email" type="${DEMO ? 'text' : 'email'}" autocomplete="email" ${DEMO ? '' : 'required'}></label>` : ''}
-      ${mode !== 'forgot' ? `<label>Password<input name="password" type="password" ${DEMO ? '' : 'minlength="6" required'} autocomplete="${mode === 'login' ? 'current-password' : 'new-password'}"></label>` : ''}
-      <div class="auth-msg ${msg.startsWith('!') ? 'bad' : ''}">${esc(msg.replace(/^!/, ''))}</div>
-      <button class="btn wide" type="submit">${t[1]}</button>
-      <div class="auth-links">
-        ${mode === 'login' ? '<a href="#" data-auth="forgot">Forgot password?</a><a href="#" data-auth="signup">Create account</a>' : ''}
-        ${mode === 'signup' || mode === 'forgot' ? '<a href="#" data-auth="login">Back to sign in</a>' : ''}
-      </div>
-    </form></main>`
+function pinView(mode) {
+  pinMode = mode || pinMode; pinFirst = ''; pinBuf = ''
+  welcomeView(true)
 }
-
-let pendingToken = null
-async function onAuthSubmit(form) {
-  const d = Object.fromEntries(new FormData(form))
-  const mode = form.dataset.mode
-  const btn = form.querySelector('button[type=submit]')
-  btn.disabled = true
+let pinBuf = '', pinBusy = false
+async function pinKey(k) {
+  if (pinBusy) return
+  const dots = document.getElementById('pinDots'), msg = document.getElementById('pinMsg')
+  if (k === 'del') pinBuf = pinBuf.slice(0, -1); else if (pinBuf.length < 4) pinBuf += k
+  dots.querySelectorAll('i').forEach((d, i) => d.classList.toggle('on', i < pinBuf.length))
+  if (pinBuf.length < 4) return
+  const pin = pinBuf
+  if (pinMode === 'setup') { pinFirst = pin; pinMode = 'confirm'; pinBuf = ''; setTimeout(() => welcomeView(true), 180); return }
+  if (pinMode === 'confirm' && pin !== pinFirst) { pinMode = 'setup'; pinBuf = ''; welcomeView(true); document.getElementById('pinMsg').textContent = 'Those did not match. Choose again.'; return }
+  pinBusy = true; msg.textContent = ''
   try {
-    if (DEMO) { user = { id: 'demo', email: d.email || 'preview' }; try { localStorage.setItem('mc-demo-user', user.email) } catch { } return start() }
-    if (mode === 'login') user = await login(d.email, d.password)
-    else if (mode === 'signup') {
-      const u = await signup(d.email, d.password)
-      if (u && u.confirmedAt) user = u
-      else return authView('login', 'Check your email to confirm your account, then sign in.')
-    } else if (mode === 'forgot') {
-      await requestPasswordRecovery(d.email)
-      return authView('login', 'If that email has an account, a reset link is on its way.')
-    } else if (mode === 'reset') { await updateUser({ password: d.password }); user = await getUser() }
-    else if (mode === 'invite') user = await acceptInvite(pendingToken, d.password)
-    await start()
-  } catch (e) {
-    btn.disabled = false
-    const m = e instanceof MissingIdentityError ? 'Sign-in is not switched on for this site yet (Netlify Identity).'
-      : /429/.test(String(e.status || e.message)) ? 'Too many emails sent. Wait 15 minutes and check your inbox.'
-        : e.message || String(e)
-    form.querySelector('.auth-msg').textContent = m
-    form.querySelector('.auth-msg').classList.add('bad')
-  }
+    const r = await fetch('/api/auth', { method: 'POST', headers: { 'content-type': 'application/json' }, credentials: 'same-origin', body: JSON.stringify({ pin }) })
+    const d = await r.json().catch(() => ({}))
+    if (!r.ok) {
+      pinBuf = ''; dots.classList.add('shake'); setTimeout(() => { dots.classList.remove('shake'); dots.querySelectorAll('i').forEach(x => x.classList.remove('on')) }, 450)
+      msg.textContent = d.error === 'Wrong PIN' ? `Wrong PIN${d.left ? ` · ${d.left} ${d.left === 1 ? 'try' : 'tries'} left` : ''}` : (d.error || 'Could not check the PIN.')
+      return
+    }
+    user = { id: 'nick' }
+    document.querySelector('.welcome')?.classList.add('leaving')
+    setTimeout(() => start(), reduced() ? 0 : 380)
+  } catch { msg.textContent = 'No connection. Try again.'; pinBuf = '' }
+  finally { pinBusy = false }
 }
+
 
 // ---------- app shell ----------
 const TABS = [['home', 'Home', I.clock], ['cellar', 'Cellar', I.box], ['tasted', 'Tasted', I.star]]
@@ -141,7 +117,7 @@ function goTab(k) {
   setTimeout(() => { ui.tab = k; render(); window.scrollTo(0, 0) }, 160)
 }
 function render() {
-  if (!user) return authView()
+  if (!user) return pinView()
   document.body.dataset.tab = ui.tab
   const keepQ = document.activeElement?.id === 'fQ'
   const scrollY = window.scrollY
@@ -310,8 +286,8 @@ function autoNotes(w) {
   if (!w || w.know?.m || !aiKey() || writing.has(w.id) || tried.has(w.id)) return
   writing.add(w.id); tried.add(w.id)
   aiDeepen(w, S.doc.wines, S.doc.profile || '')
-    .then(d => { w.know = { ...(w.know || {}), ...d, k: d.k || w.know?.k || '', t: d.t || w.know?.t || '' }; w.u = Date.now(); commit() })
-    .catch(e => console.warn('notes', e.message))
+    .then(d => { w.know = { ...(w.know || {}), ...d, k: d.k || w.know?.k || '', t: d.t || w.know?.t || '' }; delete w.noteErr; w.u = Date.now(); commit() })
+    .catch(e => { console.warn('notes', e.message); w.noteErr = String(e.message || 'error').slice(0, 120); tried.delete(w.id) })
     .finally(() => { writing.delete(w.id); refreshDetail(); stack[stack.length - 1]?.el.querySelectorAll('.maker, .tips').forEach(x => x.classList.add('fresh')) })
 }
 
@@ -687,27 +663,53 @@ function menuSheet() {
     <div class="menu-foot"><span>${st} in stock</span><span>${drunk} bottles consumed</span></div></nav>`, 'menu-sheet')
 }
 
+// ----- shared AI key -----
+function shareKey(v) { if (!DEMO) fetch('/api/key', { method: 'PUT', headers: { 'content-type': 'application/json' }, credentials: 'same-origin', body: JSON.stringify({ key: v }) }).catch(() => {}) }
+async function syncKey() {
+  if (DEMO) return
+  try {
+    const r = await fetch('/api/key', { credentials: 'same-origin', cache: 'no-store' }); if (!r.ok) return
+    const { key } = await r.json()
+    if (key && key !== aiKey()) localStorage.setItem(AI_KEY, key)
+    else if (!key && aiKey()) shareKey(aiKey())
+  } catch { }
+}
+function pinChangeSheet() {
+  const el = openSheet(`<form class="form" id="pcf"><div class="t-top"><button type="button" class="icon-btn" data-close aria-label="Close">${I.close}</button><div class="serif t-title">Change PIN</div></div>
+    <label class="full">Current PIN<input name="pin" inputmode="numeric" pattern="\\d{4}" maxlength="4" autocomplete="off" required></label>
+    <label class="full">New PIN<input name="newPin" inputmode="numeric" pattern="\\d{4}" maxlength="4" autocomplete="off" required></label>
+    <p class="full p small muted">Other devices will need the new PIN the next time they open the app.</p>
+    <div class="form-acts full"><button class="btn wide">Save new PIN</button></div></form>`, 'form-sheet')
+  el.querySelector('#pcf').addEventListener('submit', async e => {
+    e.preventDefault()
+    const f = e.target, r = await fetch('/api/auth', { method: 'POST', headers: { 'content-type': 'application/json' }, credentials: 'same-origin', body: JSON.stringify({ pin: f.pin.value, newPin: f.newPin.value }) }).catch(() => null)
+    const d = await r?.json().catch(() => ({}))
+    if (!r?.ok) return toast(d?.error || 'Could not change the PIN.', true)
+    closeSheet(); toast('New PIN saved ✓')
+  })
+}
+
 // ----- settings -----
 function settingsSheet() {
   const el = openSheet(`<div class="form"><div class="t-top"><button class="icon-btn" data-close aria-label="Close">${I.close}</button><div class="serif t-title">Account</div></div>
-    <div class="card full acct"><div><b>${esc(user?.email || '')}</b><small class="sync ${S.status}" id="sync2">${statusText()}</small></div></div>
+    <div class="card full acct"><div><b>${DEMO ? 'This device only' : 'Shared cellar'}</b><small class="sync ${S.status}" id="sync2">${statusText()}</small></div></div>
     <label class="full">Your palate<textarea id="profile" rows="4" placeholder="What you like, so tips can be written for you">${esc(S.doc.profile || '')}</textarea></label>
     <div class="card full hero-set"><b>Welcome picture</b><small>Shown on the sign-in screen. Kept on this phone only.</small>
       <div class="form-acts"><label class="btn ghost small">Choose picture<input type="file" accept="image/*" id="heroPick" hidden></label>${welcomePic() ? '<button class="btn ghost small" data-act="heroclear">Use the default</button>' : ''}</div></div>
-    <div class="card full hero-set"><b>AI helper</b><small>Reads wine labels, fills in details, and writes each bottle's winemaker, pairing and region notes automatically (looking up the winery online). Uses your own Claude API key (from console.anthropic.com), saved on this phone only. Each bottle costs a few cents.</small>
+    <div class="card full hero-set"><b>AI helper</b><small>Reads wine labels, fills in details, and writes each bottle's winemaker, pairing and region notes automatically (looking up the winery online). Uses your Claude API key (from console.anthropic.com). Save it once: every device that knows the PIN uses it. Each bottle costs a few cents.</small>
       <div class="find-row" style="margin-top:10px"><input id="aiKey" type="password" autocomplete="off" placeholder="sk-ant-…" value="${aiKey() ? '••••••••' : ''}"><button class="btn ghost small" id="aiSave">${aiKey() ? 'Remove' : 'Save'}</button></div></div>
     <button class="btn ghost full left" data-act="missingpics">${I.camera} Bottles without a photo (${S.doc.wines.filter(w => !w.label && !w.img).length})</button>
     <button class="btn ghost full left" data-act="import">${I.upload} Import from the old app</button>
     <button class="btn ghost full left" data-act="export">${I.download} Download a backup</button>
     <label class="btn ghost full left">${I.upload} Restore from a backup<input type="file" accept=".json,application/json" id="restore" hidden></label>
     <div class="card full tip"><b>Use it like an app</b><small>iPhone: open in Safari, tap Share, then <i>Add to Home Screen</i>. Android: Chrome menu, then <i>Install app</i>.</small></div>
-    ${window.MC_NOLOGIN ? '' : `<button class="btn ghost full left danger" data-act="logout">${I.out} Sign out</button>`}</div>`, 'form-sheet')
+    ${DEMO ? '' : `<button class="btn ghost full left" data-act="pinchange">Change PIN</button><button class="btn ghost full left danger" data-act="logout">${I.out} Lock this device</button>`}</div>`, 'form-sheet')
   el.querySelector('#aiSave').addEventListener('click', e => {
     const inp = el.querySelector('#aiKey')
-    if (aiKey()) { localStorage.removeItem(AI_KEY); inp.value = ''; e.target.textContent = 'Save'; return toast('AI key removed') }
+    if (aiKey()) { localStorage.removeItem(AI_KEY); shareKey(''); inp.value = ''; e.target.textContent = 'Save'; return toast('AI key removed from all devices') }
     const v = inp.value.trim()
     if (!/^sk-ant-/.test(v)) return toast('That does not look like a Claude key (it starts with sk-ant-).', true)
-    localStorage.setItem(AI_KEY, v); inp.value = '••••••••'; e.target.textContent = 'Remove'; toast('AI key saved on this phone ✓')
+    localStorage.setItem(AI_KEY, v); shareKey(v); inp.value = '••••••••'; e.target.textContent = 'Remove'; toast(DEMO ? 'AI key saved on this device ✓' : 'AI key saved for all your devices ✓')
   })
   el.querySelector('#profile').addEventListener('change', e => { S.doc.profile = e.target.value.trim(); commit(); toast('Saved ✓') })
   el.querySelector('#heroPick').addEventListener('change', async e => {
@@ -768,7 +770,7 @@ function todoSheet() {
 // ---------- events ----------
 document.addEventListener('click', e => {
   const t = e.target
-  const authLink = t.closest('[data-auth]'); if (authLink) { e.preventDefault(); return authView(authLink.dataset.auth) }
+  const pk = t.closest('[data-pin]'); if (pk) return pinKey(pk.dataset.pin)
   if (t.closest('[data-close]')) return closeSheet()
   const go = t.closest('[data-go]'); if (go) {
     const k = go.dataset.go; closeAll()
@@ -783,6 +785,7 @@ document.addEventListener('click', e => {
   const gt = t.closest('[data-goto]'); if (gt) { closeAll(); return goTab(gt.dataset.goto) }
   const rg = t.closest('[data-reg]'); if (rg) return pickRegion(rg.dataset.reg)
   const il = t.closest('[data-imglink]'); if (il) return photoLinkSheet(il.dataset.imglink)
+  const rn = t.closest('[data-renotes]'); if (rn) { const w = W(rn.dataset.renotes); if (w) { delete w.noteErr; autoNotes(w); refreshDetail() } return }
   const pf = t.closest('[data-picfind]'); if (pf) return findPhotoNow(pf.dataset.picfind)
   const px = t.closest('[data-picfix]'); if (px) return picFixSheet(px.dataset.picfix)
   const ab = t.closest('[data-addbottle]'); if (ab) {
@@ -815,7 +818,8 @@ document.addEventListener('click', e => {
   if (act === 'export') return exportBackup()
   if (act === 'todo') return todoSheet()
   if (act === 'clear') { FKEYS.forEach(([k]) => { ui[k] = '' }); ui.type = ''; ui.q = ''; ui.group = ''; closeAll(); return render() }
-  if (act === 'logout') { closeAll(); if (DEMO) { try { localStorage.removeItem('mc-demo-user') } catch { } } else { logout().catch(() => {}); clearLocal() } user = null; return render() }
+  if (act === 'logout') { closeAll(); if (!DEMO) { fetch('/api/auth', { method: 'DELETE', credentials: 'same-origin' }).catch(() => {}); clearLocal(); try { localStorage.removeItem(AI_KEY) } catch { } } user = null; return pinView('enter') }
+  if (act === 'pinchange') return pinChangeSheet()
 })
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && stack.length) closeSheet()
@@ -823,7 +827,6 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Enter' && e.target.matches?.('.rg')) pickRegion(e.target.dataset.reg)
 })
 document.addEventListener('input', e => { if (e.target.id === 'fQ') { ui.q = e.target.value; render() } })
-document.addEventListener('submit', e => { if (e.target.id === 'authForm') { e.preventDefault(); onAuthSubmit(e.target) } })
 document.addEventListener('change', async e => {
   const id = e.target.dataset?.photo; if (!id) return
   const f = e.target.files[0]; if (!f) return
@@ -836,50 +839,31 @@ document.addEventListener('change', async e => {
 })
 
 // ---------- start ----------
-// Sign-in off: if this phone's cellar is empty, load the saved cellar once (public/seed.json, never in git)
-async function reseed() {
-  try {
-    if (localStorage.getItem('mc-seeded')) return
-    const r = await fetch('/seed.json', { cache: 'no-store' }); if (!r.ok) return
-    const seed = await r.json(); if (!seed?.doc?.wines?.length) return
-    window.MC_SEED = seed
-    Object.entries(seed.labels || {}).forEach(([id, d]) => { try { localStorage.setItem('mc-label-' + id, d) } catch { } })
-    S.doc = { ...JSON.parse(JSON.stringify(seed.doc)), me: S.doc.me }
-    S.doc.wines.forEach(w => { w.u = Date.now() })
-    localStorage.setItem('mc-seeded', '1'); commit()
-  } catch { }
-}
-
 async function start() {
   setOwner(user.id)
-  if (!loadLocal(user.id)) {
+  if (!loadLocal(user.id) && !(!DEMO && adoptLocal(user.id))) {
     clearLocal(); setOwner(user.id)
     if (DEMO && window.MC_SEED?.doc) S.doc = JSON.parse(JSON.stringify(window.MC_SEED.doc))
   }
-  if (DEMO && !S.doc.wines?.length) await reseed()
   if (!S.doc.me?.name) S.doc.me = { ...(S.doc.me || {}), name: DEFAULT_NAME }
   render()
   window.scrollTo(0, 0)
+  await syncKey()
   await pull()
   render()
+  if (!DEMO && user) migrateLabels().then(n => { if (n) render() })
 }
 
 scrollChrome()
 ;(async function boot() {
-  if (DEMO) {
-    if (window.MC_NOLOGIN) { user = { id: 'demo', email: 'Sign-in is off' }; loadLocal('demo'); return welcomeView() }
-    let em = null; try { em = localStorage.getItem('mc-demo-user') } catch { }
-    if (em) { user = { id: 'demo', email: em }; start() } else authView()
-    return
-  }
+  if (DEMO) { user = { id: 'demo' }; loadLocal('demo'); return welcomeView() }
+  loadLocal('nick') || adoptLocal('nick')
   try {
-    const cb = await handleAuthCallback()
-    if (cb?.type === 'invite' && cb.token) { pendingToken = cb.token; history.replaceState(null, '', '/'); return authView('invite') }
-    if (cb?.type === 'recovery') { history.replaceState(null, '', '/'); return authView('reset', 'Choose a new password for your account.') }
-    if (cb) history.replaceState(null, '', '/')
-  } catch (e) { authView('login', '!' + (e.message || 'That link has expired. Please sign in.')); return }
-  user = await getUser()
-  if (user) start(); else authView()
+    const r = await fetch('/api/auth', { credentials: 'same-origin', cache: 'no-store' })
+    const d = await r.json()
+    if (d.authed) { user = { id: 'nick' }; return welcomeView() }
+    pinView(d.setup ? 'setup' : 'enter')
+  } catch { pinView('enter'); document.getElementById('pinMsg').textContent = 'No connection. Check your internet.' }
 })()
 
 // Keep phones on the newest version: when the app opens or comes back to the front, check for a newer
@@ -896,9 +880,5 @@ async function checkVersion() {
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkVersion() })
 window.addEventListener('pageshow', e => { if (e.persisted) checkVersion() })
 checkVersion()
-// With sign-in off there is no offline copy: remove any old one left from earlier versions.
-if (DEMO && 'serviceWorker' in navigator) navigator.serviceWorker.getRegistrations().then(rs => rs.forEach(r => r.unregister())).catch(() => {})
-
-if (!DEMO && 'serviceWorker' in navigator && location.hostname !== 'localhost') {
-  window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}))
-}
+// No offline copy: it kept old versions on phones. Remove any left from earlier versions.
+if ('serviceWorker' in navigator) navigator.serviceWorker.getRegistrations().then(rs => rs.forEach(r => r.unregister())).catch(() => {})

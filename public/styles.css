@@ -223,7 +223,7 @@ h1, h2, h3 { margin: 0; font-weight: 400 }
 .lscore.sm { display: inline-block; min-width: 0; font-size: 17px; margin-left: 8px }
 
 /* ---------- sheets ---------- */
-.sheet { position: fixed; inset: 0; z-index: 50; background: var(--cream); overflow-y: auto; overscroll-behavior: contain; transform: translateY(100%); transition: transform 340ms var(--ease-exit), scale var(--t-surface) var(--ease-glide), filter var(--t-surface) var(--ease-glide); will-change: transform }
+.sheet { position: fixed; inset: 0; z-index: 50; background: var(--cream); overflow-y: auto; overscroll-behavior: contain; transform: translateY(100%); transition: transform 340ms var(--ease-exit), scale var(--t-surface) var(--ease-glide), filter var(--t-surface) var(--ease-glide) }
 .sheet.open { transform: none; transition: transform var(--t-surface) var(--ease-silk), scale var(--t-surface) var(--ease-glide), filter var(--t-surface) var(--ease-glide) }
 .sheet-in { max-width: 560px; margin: 0 auto; min-height: 100%; padding-bottom: calc(110px + var(--safe-b)) }
 /* bottle page opens like every other panel: up from the bottom */
@@ -863,3 +863,51 @@ svg:has(.rg.on) .rg:not(.on) { opacity: .4 }
 .mp-row.busy { opacity: .6 }
 @media (prefers-reduced-motion: reduce) { .dots3 i { animation: none; opacity: .6 } }
 .pf-acts label.btn { justify-content: center; display: flex; align-items: center; gap: 8px }
+
+/* ---------- Bottle page clean-up ---------- */
+/* Back and edit: quiet cream glass, so they never sit like grey blobs over the text */
+.d-top { color: var(--ink) }
+.d-top .icon-btn { width: 40px; height: 40px; border-color: rgba(22, 22, 21, .14); background: rgba(245, 245, 238, .82); color: var(--ink); box-shadow: 0 2px 14px rgba(0, 0, 0, .06) }
+/* The notes box is filled, so it needs no rule on top */
+.detail .card.cream { border-top: 0; border-radius: 16px; padding: 18px 20px 20px; margin: 8px 0 6px }
+.detail .card.cream + .card { margin-top: 18px }
+.detail .card.facts { padding-bottom: 6px }
+.detail .maker, .detail .region-card { margin-top: 18px; padding-top: 28px }
+.detail .writing { color: var(--mute); font-style: italic }
+.pic-note u { margin-left: 0 }
+.pic-note { display: flex; gap: 10px; justify-content: center; align-items: baseline }
+.note-err { text-align: center; font: italic 400 15px var(--text); color: var(--mute); margin: 26px 0 0 }
+.note-err .link { margin-left: 10px; font-style: normal }
+
+/* ---------- PIN ---------- */
+.pin { margin-top: 26px; display: grid; justify-items: center; color: var(--cream) }
+.pin-t { font: 400 11.5px var(--mono); letter-spacing: .18em; text-transform: uppercase; opacity: .9 }
+.pin-dots { display: flex; gap: 16px; margin: 16px 0 8px }
+.pin-dots i { width: 11px; height: 11px; border-radius: 50%; border: 1px solid rgba(245, 245, 238, .85); transition: background-color 160ms var(--ease-silk), transform 160ms var(--ease-silk) }
+.pin-dots i.on { background: var(--cream); transform: scale(1.08) }
+.pin-dots.shake { animation: mc-shake 420ms var(--ease-glide) }
+@keyframes mc-shake { 20%, 60% { transform: translateX(-7px) } 40%, 80% { transform: translateX(7px) } }
+.pin-msg { min-height: 18px; font: italic 400 14px var(--text); opacity: .85; text-align: center; margin-bottom: 10px }
+.pin-pad { display: grid; grid-template-columns: repeat(3, 66px); gap: 14px 22px }
+.pin-pad button { width: 66px; height: 66px; border-radius: 50%; border: 1px solid rgba(245, 245, 238, .45); background: rgba(245, 245, 238, .06); color: var(--cream); font: 400 28px var(--serif); cursor: pointer; display: grid; place-items: center; -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); transition: background-color var(--t-micro), transform 120ms ease-out }
+.pin-pad button:active { background: rgba(245, 245, 238, .28); transform: scale(.95) }
+.pin-pad button[data-pin="del"] { border-color: transparent; background: none }
+.pin-pad button svg { width: 22px; height: 22px }
+.welcome.has-pin .cover-blurb { display: none }
+.welcome.has-pin .cover-in { padding-top: 0 }
+@media (max-height: 700px) { .pin-pad { grid-template-columns: repeat(3, 58px); gap: 10px 18px } .pin-pad button { width: 58px; height: 58px; font-size: 24px } }
+
+/* ---------- Tidy-ups ---------- */
+/* Menu: two fine lines instead of an empty circle */
+.menu-btn i { width: 20px; height: 7px; border: 0; border-top: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; border-radius: 0 }
+/* No heavy rule straight under the photo */
+.me .now { border-top: 0; padding-top: 6px }
+/* Cellar / Tasted rows: lines stay in the column; the green fill reaches a little past them */
+.hb { margin: 0; padding: 14px 0 }
+.hb:hover, .hb:active, .hb:focus-visible { box-shadow: -12px 0 0 var(--sage), 12px 0 0 var(--sage) }
+
+/* ---------- iPad ---------- */
+@media (min-width: 768px) {
+  .screen, .sheet-in { max-width: 720px }
+  .home-hero.has-photo { min-height: 46vh }
+}

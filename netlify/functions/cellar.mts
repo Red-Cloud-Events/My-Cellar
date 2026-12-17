@@ -1,18 +1,17 @@
-// Stores each signed-in user's cellar as one JSON document in Netlify Blobs.
+// Stores the cellar as one JSON document in Netlify Blobs, opened with the PIN.
 // GET  /api/cellar  -> { doc, etag }
 // PUT  /api/cellar  (If-Match: etag) -> { etag }  | 412 if someone else saved first
 import { getStore } from '@netlify/blobs'
-import { getUser } from '@netlify/identity'
+import { authed } from '../lib/pin.mts'
 import type { Config, Context } from '@netlify/functions'
 
 const json = (body: unknown, status = 200, headers: Record<string, string> = {}) =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store', ...headers } })
 
 export default async (req: Request, _context: Context) => {
-  const user = await getUser()
-  if (!user) return json({ error: 'Please sign in' }, 401)
+  if (!(await authed(req))) return json({ error: 'Locked' }, 401)
   const store = getStore({ name: 'cellar', consistency: 'strong' })
-  const key = `users/${user.id}`
+  const key = 'users/nick'
 
   if (req.method === 'GET') {
     const entry = await store.getWithMetadata(key, { type: 'json' })

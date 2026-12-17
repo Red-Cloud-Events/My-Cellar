@@ -504,6 +504,7 @@ export function tastedView(doc, ui) {
 const norm = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[-–]/g, ' ').replace(/\s+/g, ' ').trim()
 const GENERIC = /^(grand cru|premier cru|1er cru|cru bourgeois|grand cru classe|riserva|reserva|gran reserva|crianza|reserve|grande reserve|rosso|bianco|rouge|blanc|superiore|classico|villages|tinto)?$/
 export function headline(w) {
+  w = { ...w, region: regionOnly(w) }
   const name = w.name || '', reg = norm(w.region), n = norm(name)
   let app = w.region || w.country || '', title = name, sub = [w.producer, w.vintage]
   if (reg && n.includes(reg)) {
@@ -513,6 +514,10 @@ export function headline(w) {
     else { app = w.region; title = name }
   } else if (norm(w.grape) && n === norm(w.grape) && w.producer) { title = w.producer; sub = [w.vintage] }
   return { app: [app, w.country !== app ? w.country : ''].filter(Boolean).join(', '), title, sub: sub.filter(Boolean).join(', ') }
+}
+export function regionOnly(w) {
+  const r = String(w.region || '').trim(), c = String(w.country || '').trim()
+  return c && r.toLowerCase().endsWith(', ' + c.toLowerCase()) ? r.slice(0, -(c.length + 2)).trim() : r === c ? '' : r
 }
 export function bestWindow(r) {
   if (r.state === 'young') return `Best from ${r.from} to ${r.to}`
@@ -534,7 +539,7 @@ export function detailView(w, doc, writing = false, finding = false) {
     <div class="d-top"><button class="icon-btn" data-close aria-label="Back">${I.back}</button><button class="icon-btn" data-edit="${esc(w.id)}" aria-label="Edit wine">${I.edit}</button></div>
     <div class="d-hero pic-hero">
       <div class="d-bottle">${pic(w, 'huge')}</div>
-      ${finding ? '<div class="pic-finding"><span class="dots3"><i></i><i></i><i></i></span>Finding the bottle photo…</div>' : w.label || w.img ? `<button class="pic-note" data-picfix="${esc(w.id)}">${w.img && w.pic?.src ? `Photo · ${esc(w.pic.src)}${w.pic.match && w.pic.match !== 'exact' ? ' · ' + esc(w.pic.match) : ''}` : 'Photo'}<u>Change</u></button>` : `<div class="photo-acts">
+      ${finding ? '<div class="pic-finding"><span class="dots3"><i></i><i></i><i></i></span>Finding the bottle photo…</div>' : w.label || w.img ? `<button class="pic-note" data-picfix="${esc(w.id)}">${w.img && w.pic?.src ? `From ${esc(w.pic.src)}${w.pic.match && w.pic.match !== 'exact' ? ' · ' + esc(w.pic.match) : ''}` : ''}<u>Change photo</u></button>` : `<div class="photo-acts">
         <label class="photo-btn">${I.camera}<span>Add photo</span><input type="file" accept="image/*" data-photo="${esc(w.id)}" hidden></label>
         <button class="photo-btn" data-picfind="${esc(w.id)}">Find it for me</button>
         <button class="photo-btn" data-imglink="${esc(w.id)}">Paste photo link</button>
@@ -544,7 +549,7 @@ export function detailView(w, doc, writing = false, finding = false) {
       <div class="eyebrow spaced">${esc(H.app)}</div>
       <h1 class="serif">${esc(H.title)}</h1>
       ${H.sub ? `<div class="d-sub">${esc(H.sub)}</div>` : ''}
-      <div class="tags center">${w.grape ? `<span class="tag grape-tag" style="--tc:${TCOL[w.type] || 'var(--sage)'}">${esc(w.grape)}</span>` : ''}${[bodyOf(w) + ' body', w.price ? money(w.price, doc.currency) : ''].filter(Boolean).map(t => `<span class="tag">${esc(t)}</span>`).join('')}</div>
+      <div class="tags center">${w.grape ? `<span class="tag grape-tag" style="--tc:${TCOL[w.type] || 'var(--sage)'}">${esc(w.grape)}</span>` : ''}<span class="tag">${esc(bodyOf(w))} body</span></div>
       <div class="d-window">${esc(bestWindow(r))}${r.estimated ? ' <i>(est.)</i>' : ''}</div>
     </div>
     <div class="pad">
@@ -558,7 +563,7 @@ export function detailView(w, doc, writing = false, finding = false) {
         <div class="cream-h">Tasting notes<button class="mini" data-notes="${esc(w.id)}" aria-label="Edit your notes">${I.edit}</button></div>
         ${w.notes ? `<p class="quote mine">“${esc(w.notes)}”</p>` : ''}
         ${k.n ? `<p class="quote">${esc(k.n)}</p>` : ''}
-        ${!w.notes && !k.n ? '<p class="quote dim">No notes yet. Tap the pencil to add yours.</p>' : ''}
+        ${!w.notes && !k.n ? (writing ? '<p class="quote dim writing">Writing the notes…</p>' : '<p class="quote dim">No notes yet. Tap the pencil to add yours.</p>') : ''}
         ${last?.aromas?.length ? `<div class="tags">${last.aromas.map(a => `<span class="tag">${esc(a)}</span>`).join('')}</div>` : ''}
       </div>
       ${k.k ? `<div class="card"><div class="card-h">Information</div><p class="p">${esc(k.k)}</p></div>` : ''}
@@ -571,10 +576,10 @@ export function detailView(w, doc, writing = false, finding = false) {
           ${t.aromas?.length ? `<small>${esc(t.aromas.join(', '))}</small>` : ''}${t.ready ? `<small class="t-ready">${esc(t.ready)}</small>` : ''}
           ${t.notes ? `<p>“${esc(t.notes)}”</p>` : ''}</div>`).join('')}</div>` : ''}
       ${k.m ? `<section class="maker"><div class="eyebrow spaced">The winemaker</div><h2 class="serif">${esc(w.producer || H.title)}</h2><p class="p">${esc(k.m)}</p>${/^https:\/\/[^\s"<>]+$/.test(k.w || '') ? `<a class="link-out" href="${esc(k.w)}" target="_blank" rel="noopener">Visit the winery</a>` : ''}</section>`
-        : writing ? `<p class="writing">Looking up the winemaker…</p>` : ''}
+        : writing ? `<p class="writing">Looking up the winemaker…</p>` : w.noteErr ? `<p class="note-err">The notes could not be written just now.<button class="link" data-renotes="${esc(w.id)}">Try again</button></p>` : ''}
       ${w.region || w.country ? `<section class="region-card"><div class="eyebrow spaced">The region</div>
         <div class="regmap" data-regmap></div>
-        <div class="rm-cap"><h2 class="serif">${esc(w.region || w.country)}</h2><span class="rm-coord">${esc(w.region && w.country ? w.country : '')}</span></div>
+        <div class="rm-cap"><h2 class="serif">${esc(regionOnly(w) || w.country)}</h2><span class="rm-coord">${esc(regionOnly(w) && w.country ? w.country : '')}</span></div>
         ${k.r ? `<p class="p">${esc(k.r)}</p>` : ''}</section>` : ''}
     </div>
     <div class="d-actions">

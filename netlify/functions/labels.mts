@@ -1,18 +1,17 @@
-// Label photos, private to each signed-in user.
+// Label photos, opened with the PIN.
 // GET /api/labels/:wineId  -> image   PUT -> store image   DELETE -> remove
 import { getStore } from '@netlify/blobs'
-import { getUser } from '@netlify/identity'
+import { authed } from '../lib/pin.mts'
 import type { Config, Context } from '@netlify/functions'
 
 const MAX = 3 * 1024 * 1024
 
 export default async (req: Request, context: Context) => {
-  const user = await getUser()
-  if (!user) return new Response('Please sign in', { status: 401 })
+  if (!(await authed(req))) return new Response('Locked', { status: 401 })
   const id = String(context.params.id || '')
   if (!/^[\w.-]{1,80}$/.test(id)) return new Response('Bad id', { status: 400 })
   const store = getStore({ name: 'labels', consistency: 'strong' })
-  const key = `users/${user.id}/${id}`
+  const key = `users/nick/${id}`
 
   if (req.method === 'GET') {
     const entry = await store.getWithMetadata(key, { type: 'arrayBuffer' })

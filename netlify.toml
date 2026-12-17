@@ -2,11 +2,6 @@
   command = "npm run build"
   publish = "dist"
 
-# Sign-in switched off for now: the app keeps everything in your browser.
-# Delete these two lines to switch sign-in and cloud sync back on.
-[build.environment]
-  MC_NOLOGIN = "1"
-
 [functions]
   directory = "netlify/functions"
   node_bundler = "esbuild"

@@ -1,6 +1,5 @@
 // Cellar data: kept in this browser for speed/offline, synced to the user's
 // private cloud document (/api/cellar) with a simple "who saved last" check.
-import { refreshSession } from '@netlify/identity'
 
 // Preview mode: fake sign-in, everything stays in this browser (no cloud).
 export const DEMO = !!(window.MC_DEMO || new URLSearchParams(location.search).has('demo'))
@@ -21,6 +20,29 @@ function saveLocal() {
   } catch { /* storage full or blocked */ }
 }
 
+// A phone used before the PIN (sign-in off) keeps its cellar: take it over and merge it into the shared one.
+export function adoptLocal(owner) {
+  try {
+    if (localStorage.getItem(LS_OWNER) !== 'demo') return false
+    const d = JSON.parse(localStorage.getItem(LS_DOC) || 'null')
+    if (!d || !Array.isArray(d.wines)) return false
+    S.doc = { ...empty(), ...d }; S.etag = null; S.dirty = true; S.owner = owner; saveLocal()
+    return true
+  } catch { return false }
+}
+// Label photos kept on the phone before the PIN: send them up to the shared cellar once.
+export async function migrateLabels() {
+  if (DEMO) return 0
+  let n = 0
+  for (const k of Object.keys(localStorage).filter(k => k.startsWith('mc-label-'))) {
+    try {
+      const blob = await (await fetch(localStorage.getItem(k))).blob()
+      const res = await fetch(labelUrl(k.slice(9)), { method: 'PUT', headers: { 'content-type': blob.type || 'image/jpeg' }, body: blob, credentials: 'same-origin' })
+      if (res.ok) { localStorage.removeItem(k); labelCache.set(k.slice(9), Date.now()); n++ }
+    } catch { }
+  }
+  return n
+}
 export function loadLocal(owner) {
   try {
     if (localStorage.getItem(LS_OWNER) !== owner) return false
@@ -51,7 +73,6 @@ export function merge(a, b) {
 
 async function api(method, body, etag) {
   if (DEMO) return { status: 200, data: method === 'GET' ? { doc: null, etag: null } : { etag: 'local' } }
-  try { await refreshSession() } catch { /* offline */ }
   const headers = { 'content-type': 'application/json' }
   if (etag) headers['if-match'] = etag
   const res = await fetch('/api/cellar', { method, headers, credentials: 'same-origin', body: body ? JSON.stringify(body) : undefined })
@@ -67,7 +88,7 @@ export async function pull() {
   setStatus('syncing')
   try {
     const { status, data } = await api('GET')
-    if (status === 401) return setStatus('signedout')
+    if (status === 401) return setStatus('locked')
     if (status !== 200) throw new Error(data.error || 'Could not load (' + status + ')')
     if (data.doc) {
       S.doc = S.dirty ? merge(S.doc, data.doc) : { ...empty(), ...data.doc }
@@ -93,7 +114,7 @@ export async function push() {
       for (let tries = 0; tries < 4; tries++) {
         const { status, data } = await api('PUT', S.doc, S.etag)
         if (status === 200) { S.etag = data.etag; S.dirty = false; saveLocal(); setStatus('synced'); return }
-        if (status === 401) return setStatus('signedout')
+        if (status === 401) return setStatus('locked')
         if (status === 412) {
           // Saved on another device first: merge theirs in, then try again.
           const r = await api('GET')
@@ -134,7 +155,6 @@ export const labelUrl = id => DEMO ? demoLabel(id) : `/api/labels/${encodeURICom
 const toDataUrl = blob => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(blob) })
 export async function uploadLabel(id, blob) {
   if (DEMO) { localStorage.setItem('mc-label-' + id, await toDataUrl(blob)); labelCache.set(id, Date.now()); return }
-  try { await refreshSession() } catch { }
   const res = await fetch(labelUrl(id), { method: 'PUT', headers: { 'content-type': blob.type || 'image/jpeg' }, body: blob, credentials: 'same-origin' })
   if (!res.ok) throw new Error((await res.text()) || 'Upload failed')
   labelCache.set(id, Date.now())
