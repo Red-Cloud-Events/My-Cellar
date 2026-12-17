@@ -197,7 +197,7 @@ export function homeView(doc, ui) {
     ${meBlock(doc, W, ui)}
     <div class="home-btns">
       <button class="hb" data-goto="cellar"><span class="hb-t">Cellar</span><small>${plural(stockN, 'bottle')} in stock</small><i>→</i></button>
-      <button class="hb" data-goto="tasted"><span class="hb-t">Tasted</span><small>${plural(W.length, 'wine')} · ${scored} scored</small><i>→</i></button>
+      <button class="hb" data-goto="tasted"><span class="hb-t">Tasted</span><small>${plural(sum(W, nbOf), 'bottle')} · ${plural(W.length, 'wine')}</small><i>→</i></button>
     </div>
     ${drinkNext(doc, ui)}
     ${recent.length ? `<div class="sec-row"><h2 class="sec">Recently</h2><button class="link" data-goto="tasted">See all</button></div>
