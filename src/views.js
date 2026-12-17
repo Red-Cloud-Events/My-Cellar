@@ -170,7 +170,7 @@ function meBlock(doc, W, ui) {
   const st = me.style || plainStyle(W)
   return `<div class="me">
     ${now ? `<button class="now" data-open="${esc(now.id)}"><span class="now-pic pic-box">${pic(now)}</span>
-      <span class="now-t"><span class="now-k"><span class="eq"><i></i><i></i><i></i></span>Currently drinking</span>
+      <span class="now-t"><span class="now-k"><span class="eq"><i></i><i></i><i></i></span>Most recent bottle</span>
       <b>${esc(now.name)}${now.vintage ? ' ' + now.vintage : ''}</b><small>${esc([now.producer, fmtDate(now.lastDrunk)].filter(Boolean).join(' · '))}</small></span>
       ${now.rating > 0 ? `<span class="lscore">${fmtScore(now.rating)}</span>` : ''}</button>` : ''}
     ${W.length ? `<div class="style-card"><span class="eyebrow">Your wine style</span><h3 class="serif">${esc(st.title)}</h3><p>${esc(st.text)}</p>${ui.styling ? '<small class="writing">Updating…</small>' : ''}</div>` : ''}
