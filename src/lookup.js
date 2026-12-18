@@ -148,21 +148,27 @@ Other wines in this cellar and tasting log: ${others || 'none yet'}.${profile ? 
 }
 
 // ---------- "Your wine style" on Home ----------
+// A quick reference to show a sommelier, a wine waiter or someone at the LCBO: short phrases, not prose.
 const STYLE = {
-  type: 'object', additionalProperties: false, required: ['title', 'text'],
+  type: 'object', additionalProperties: false, required: ['title', 'line', 'loves', 'style', 'ask', 'skip'],
   properties: {
     title: { type: 'string', description: 'a short, elegant name for their style, 2 to 5 words, e.g. "Right Bank classicist"' },
-    text: { type: 'string', description: '2-3 sentences in the second person describing their taste: styles, grapes and regions they return to, what they score highest, and one gentle suggestion to explore next' },
+    line: { type: 'string', description: 'one sentence, at most 16 words, in the second person, that sums up their taste' },
+    loves: { type: 'array', items: { type: 'string' }, description: '3 or 4 grapes or regions they return to and score well, 1 to 3 words each, e.g. "Nebbiolo", "Northern Rhône"' },
+    style: { type: 'array', items: { type: 'string' }, description: '3 short descriptors of the style they prefer, 1 to 3 words each, e.g. "high acidity", "savoury", "some bottle age"' },
+    ask: { type: 'array', items: { type: 'string' }, description: '2 or 3 specific things to ask for next, appellation or style, 1 to 4 words each, e.g. "Village Burgundy", "Cru Beaujolais (Morgon)"' },
+    skip: { type: 'array', items: { type: 'string' }, description: '1 or 2 styles they score lower, 1 to 4 words each, e.g. "heavy oaked reds"; empty if none' },
   },
 }
 export async function aiStyle(wines, profile = '') {
   const list = wines.map(w => [w.producer, w.name, w.vintage, w.type, w.grape, w.region, w.country].filter(Boolean).join(' / ') + ` x${w.consumed || 1}` + (w.rating > 0 ? `, scored ${w.rating}/10` : '')).join('\n')
   const d = await ask({
-    system: 'You describe a wine drinker\'s personal style for the profile on their cellar app. Warm, precise and understated, like a good sommelier. Plain text, no markdown.',
+    system: 'You write a wine drinker\'s style as a quick reference they can show a sommelier, a wine waiter or a shop assistant. Precise and understated, like a good sommelier. Short phrases, no prose, no markdown.',
     content: [{ type: 'text', text: `Wines they have drunk:\n${list}${profile ? '\nIn their own words: ' + profile : ''}` }],
     schema: STYLE,
   })
-  return { title: clean(d.title), text: clean(d.text) }
+  const L = (a, n) => (Array.isArray(a) ? a : []).map(clean).filter(Boolean).slice(0, n)
+  return { v: 2, title: clean(d.title), line: clean(d.line), loves: L(d.loves, 4), style: L(d.style, 3), ask: L(d.ask, 3), skip: L(d.skip, 2) }
 }
 
 // ---------- Vintage chart ----------

@@ -1154,7 +1154,7 @@ body.pulling .screen, body.pulling .sheet.under { transition: none }
 .mo-m { font-size: 28px }
 .mo-sub { margin: 6px 0 12px; color: var(--sage) }
 .mo-card .shelf { border-top: 1px solid rgba(67, 74, 56, .14) }
-.mo-card .sb-pic { background: rgba(255, 255, 255, .6) !important }
+.mo-card .sb-pic { background: transparent !important }
 @media (prefers-reduced-motion: reduce) { .pour-w { animation: none; transform: translate(-6px, -5px) } .pour-s, .pour-b { animation: none } .pour-s { opacity: 0 } }
 
 /* Opening screen: "Tonight, perhaps" — one ready bottle at a time, quiet and centred at the bottom. */
@@ -1224,3 +1224,18 @@ html { touch-action: pan-x pan-y; -webkit-text-size-adjust: 100%; text-size-adju
 .detail .card.cream .mini { color: var(--cream) }
 .detail .card.cream .quote { color: var(--cream) }
 .detail .card.cream .quote.dim, .detail .card.cream .writing { color: rgba(245, 245, 238, .65) }
+
+/* Your wine style: a quick reference card for a sommelier or the shop */
+.style-card .st-line { font: italic 400 16px/1.45 var(--text); color: var(--mute); margin: 0 0 12px }
+.st-ref { margin: 0; border-top: 1px solid var(--line) }
+.st-ref > div { display: grid; grid-template-columns: 88px 1fr; gap: 12px; align-items: baseline; padding: 10px 0; border-bottom: 1px solid var(--line) }
+.st-ref dt { font: 600 10px var(--sans); letter-spacing: .14em; text-transform: uppercase; color: var(--sage) }
+.st-ref dd { margin: 0; font: 400 16px/1.35 var(--serif); color: var(--ink) }
+.st-ref dd i { font-style: normal; color: var(--mute); margin: 0 7px }
+
+/* Bottle photos always fit their frame (cleaned photos are tall and narrow) */
+.pic-box { position: relative }
+.pic-box > .bottle-pic { position: absolute; inset: 4%; width: 92%; height: 92%; max-width: none; max-height: none; object-fit: contain }
+/* No tiles behind bottle photos: the bottle sits straight on the page or card */
+.pic-box, .me .now .now-pic, .sb-pic, .rthumb.pic-box, .wpic, .dn-pic, .lthumb.pic-box { background: transparent !important; box-shadow: none !important }
+.pic-box { overflow: hidden }

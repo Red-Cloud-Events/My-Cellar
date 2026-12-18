@@ -165,22 +165,44 @@ export function avatar(me = {}, cls = '') {
 // A plain description from the numbers, shown until the AI has written one.
 function plainStyle(W) {
   const nb = w => w.consumed || 0, tot = sum(W, nb) || 1
-  const top = k => group(W, k, ws => sum(ws, nb)).sort((a, b) => b.v - a.v)[0]?.k
   const old = Math.round(sum(W.filter(w => OLD_WORLD.includes(w.country)), nb) / tot * 100)
-  const t = top('type'), g = top('grape'), r = top('region')
-  return { title: old >= 60 ? 'Old World at heart' : old <= 40 ? 'New World explorer' : 'Between both worlds',
-    text: [t && `Mostly ${t.toLowerCase()}`, g && `led by ${g}`, r && `with ${r} as your go-to`].filter(Boolean).join(', ') + '.' }
+  return { title: old >= 60 ? 'Old World at heart' : old <= 40 ? 'New World explorer' : 'Between both worlds' }
+}
+// Grapes and regions you come back to most, worked out from your bottles (used until the AI has written your style).
+function lovesOf(W) {
+  const c = {}
+  W.forEach(w => {
+    const n = (w.consumed || 1) * (w.rating >= 7 ? 1.5 : 1)
+    String(w.grape || '').split(/\s*[\/,&]\s*|\s+and\s+/).map(g => g.replace(/-led.*| blend$/i, '').trim()).filter(g => g && g.length < 24).slice(0, 2).forEach(g => { c[g] = (c[g] || 0) + n })
+    const r = regionOnly(w); if (r) c[r] = (c[r] || 0) + n * .9
+  })
+  return Object.entries(c).sort((a, b) => b[1] - a[1]).slice(0, 4).map(x => x[0])
+}
+// What you usually spend on a bottle: the middle half of your prices, rounded to 5.
+function usualPrice(W, cur) {
+  const p = W.map(w => +w.price).filter(x => x > 0 && x < 400).sort((a, b) => a - b)
+  if (p.length < 3) return ''
+  const r5 = x => Math.max(5, Math.round(x / 5) * 5), lo = r5(p[Math.floor(p.length * .25)]), hi = r5(p[Math.floor(p.length * .75)])
+  return lo === hi ? `Around ${money(lo, cur)}` : `${money(lo, cur)}–${hi}`
+}
+function styleCard(doc, W, ui) {
+  const st = doc.me?.style?.v === 2 ? doc.me.style : { ...plainStyle(W), ...(doc.me?.style?.title ? { title: doc.me.style.title } : {}) }
+  const rows = [['Loves', st.loves?.length ? st.loves : lovesOf(W)], ['Style', st.style], ['Ask for', st.ask], ['Less keen', st.skip], ['Usually', usualPrice(W, doc.currency)]]
+    .filter(([, v]) => v && v.length)
+  return `<div class="style-card"><span class="eyebrow">Your wine style</span><h3 class="serif">${esc(st.title)}</h3>
+    ${st.line ? `<p class="st-line">${esc(st.line)}</p>` : ''}
+    <dl class="st-ref">${rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${Array.isArray(v) ? v.map(esc).join('<i>·</i>') : esc(v)}</dd></div>`).join('')}</dl>
+    ${ui.styling ? '<small class="writing">Updating…</small>' : ''}</div>`
 }
 function meBlock(doc, W, ui) {
   const me = doc.me || {}
   const now = [...W].filter(w => w.lastDrunk).sort((a, b) => b.lastDrunk.localeCompare(a.lastDrunk) || (b.openedAt || 0) - (a.openedAt || 0))[0]
-  const st = me.style || plainStyle(W)
   return `<div class="me">
     ${now ? `<button class="now" data-open="${esc(now.id)}"><span class="now-pic pic-box">${pic(now)}</span>
       <span class="now-t"><span class="now-k"><svg class="pour" viewBox="-4 -5 24 35" aria-hidden="true"><defs><clipPath id="pourc"><path d="M4 10.2h12c.3 4.6-.8 8.8-6 9.4-5.2-.6-6.3-4.8-6-9.4z"/></clipPath></defs><g transform="translate(10.2 4.6)"><path class="pour-b" d="M0-.9H-4C-5-.9-5.5-2.4-6.5-2.4H-14.2Q-15-2.4-15-1.6V1.6Q-15 2.4-14.2 2.4H-6.5C-5.5 2.4-5 .9-4 .9H0Z"/></g><line class="pour-s" x1="10.2" y1="5.4" x2="10.2" y2="19"/><g clip-path="url(#pourc)"><path class="pour-w" d="M-6 19c2-.7 4 .7 6 0s4-.7 6 0 4 .7 6 0 4-.7 6 0 4 .7 6 0V31H-6z"/></g><path class="pour-g" d="M4 10.2h12c.3 4.6-.8 8.8-6 9.4-5.2-.6-6.3-4.8-6-9.4zM10 19.6v7M6.8 27.4h6.4"/></svg>Most recent bottle</span>
       <b>${esc(now.name)}${now.vintage ? ' ' + now.vintage : ''}</b><small>${esc([now.producer, fmtDate(now.lastDrunk)].filter(Boolean).join(' · '))}</small></span>
       ${now.rating > 0 ? `<span class="lscore">${fmtScore(now.rating)}</span>` : ''}</button>` : ''}
-    ${W.length ? `<div class="style-card"><span class="eyebrow">Your wine style</span><h3 class="serif">${esc(st.title)}</h3><p>${esc(st.text)}</p>${ui.styling ? '<small class="writing">Updating…</small>' : ''}</div>` : ''}
+    ${W.length ? styleCard(doc, W, ui) : ''}
   </div>`
 }
 
