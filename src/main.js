@@ -92,7 +92,7 @@ function tonightHtml() {
     ${L.length > 1 ? `<span class="tn-dots">${L.map((_, i) => `<i class="${i ? '' : 'on'}"></i>`).join('')}</span>` : ''}</div>`
 }
 let tonightTimer = 0
-// Cycles on its own every few seconds; a sideways swipe (or a tap on a dot) moves it by hand.
+// Cycles on its own every few seconds; a sideways swipe moves it by hand.
 function tonightCycle() {
   clearInterval(tonightTimer)
   const box = document.getElementById('tonight'); if (!box) return
@@ -113,7 +113,6 @@ function tonightCycle() {
   })
   box.addEventListener('pointercancel', () => { x0 = null })
   box.addEventListener('click', e => { if (swiped) { e.stopPropagation(); e.preventDefault(); swiped = false } }, true)
-  dots.forEach((d, i) => d.addEventListener('click', e => { e.stopPropagation(); if (i !== k) { show(i, i > k ? 1 : -1); auto() } }))
   auto()
 }
 
