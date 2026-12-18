@@ -66,7 +66,7 @@ export function clearLocal() {
 // - Background work (AI notes, photos): the copy where it happened last wins, so it never overwrites a score.
 // - Nothing only one copy has is lost: tastings from both are kept, a score is never dropped,
 //   and a photo stays unless it was removed on purpose.
-const BG = ['know', 'knowPrev', 'knowRedo', 'noteErr', 'img', 'label', 'pic', 'picTry', 'picOff', 'keepTry', 'bu']
+const BG = ['know', 'knowPrev', 'knowRedo', 'noteErr', 'img', 'label', 'pic', 'picTry', 'picOff', 'keepTry', 'cutTry', 'bu']
 const tkey = t => [t.d, t.score, t.notes, t.hue, (t.aromas || []).join('/')].join('|')
 // A tasting's id. Older tastings have none: theirs comes from their contents, so every device works out the same one.
 export const tid = t => t.id || 't' + [...tkey(t)].reduce((h, c) => (h * 33 + c.charCodeAt(0)) >>> 0, 5381).toString(36)

@@ -1204,3 +1204,16 @@ body.pulling .screen, body.pulling .sheet.under { transition: none }
 
 /* Feels like an app: no pinch or double-tap zoom anywhere (scrolling still works) */
 html { touch-action: pan-x pan-y; -webkit-text-size-adjust: 100%; text-size-adjust: 100% }
+
+/* ---------- Bottle page: the bottle stays, the details rise over it ---------- */
+.detail .d-hero { position: sticky; top: 0; z-index: 0 }
+.detail .d-bottle { will-change: auto; transform: scale(calc(1 - var(--k, 0) * .1)); opacity: calc(1 - var(--k, 0) * .85); transform-origin: 50% 35% }
+.detail .pic-note, .detail .pic-finding, .detail .photo-acts { opacity: calc(1 - var(--k, 0) * 4) }
+.d-body { position: relative; z-index: 1; background: var(--cream); border-radius: 26px 26px 0 0; margin-top: 6px }
+.d-body::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 40px; border-radius: inherit; box-shadow: 0 -14px 30px -14px rgba(30, 36, 24, .28); opacity: min(1, calc(var(--k, 0) * 3)); pointer-events: none }
+.bottle-pic.cut { mix-blend-mode: normal }
+.pic-hero .bottle-pic.huge.cut { filter: drop-shadow(0 22px 22px rgba(30, 36, 24, .22)) }
+.detail .d-top::before { content: ''; position: absolute; z-index: -1; left: 0; right: 0; top: 0; height: 70px; background: rgba(245, 245, 238, .985); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); box-shadow: 0 1px 0 rgba(22, 22, 21, .07); opacity: var(--t, 0); pointer-events: none }
+.d-mini { position: absolute; left: 72px; right: 72px; top: 27px; text-align: center; font: 400 17px/1.2 var(--serif); color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; opacity: var(--t, 0); transform: translateY(calc((1 - var(--t, 0)) * 8px)); pointer-events: none }
+.d-mini i { font: italic 400 15px var(--text); color: var(--mute) }
+.detail .d-top .icon-btn { box-shadow: 0 2px 14px rgba(0, 0, 0, calc(.06 * (1 - var(--t, 0)))) }

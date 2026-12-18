@@ -1,12 +1,13 @@
-import { S, DEMO, tid, onChange, loadLocal, adoptLocal, migrateLabels, keepPhoto, clearLocal, pull, commit, setOwner, uploadLabel, deleteLabel, shrinkImage } from './store.js'
+import { S, DEMO, tid, onChange, loadLocal, adoptLocal, migrateLabels, keepPhoto, labelUrl, labelBust, clearLocal, pull, commit, setOwner, uploadLabel, deleteLabel, shrinkImage } from './store.js'
 import { nextView, nextBody, nextOrder, cellarView, tastedView, detailView, homeView, avatar, AVATARS, topRegions, VINT_YEARS, vintageChart, homeMap, regionPoints, regionPanel, regionChips, FKEYS, fval, scene, photoLinks, pic } from './views.js'
 import { importHandover } from './importer.js'
 import { aiFill, aiKey, AI_KEY, aiDeepen, aiStyle, aiVintages, aiPhoto, testKey } from './lookup.js'
 import { mountRegionMap } from './regionmap.js'
-import { reveal, countUp, pills, flipCapture, flipPlay, barCapture, barPlay, zoomSvg, scrollChrome, softImages, swipeToClose, reduced, photoGlide, parallax } from './motion.js'
+import { reveal, countUp, pills, flipCapture, flipPlay, barCapture, barPlay, zoomSvg, scrollChrome, softImages, swipeToClose, reduced, photoGlide, parallax, heroFade } from './motion.js'
 import { TYPES, BODIES, esc, uid, today, scoreWord, fmtScore, aromasFor, aromaGroups, huesFor, hueAt, DEPTH, NOSE_INT, DEVELOP, TANNIN_FEEL, READY, PALATE, palWord, bodyOf, inStock, readiness } from './wine.js'
 import { I } from './icons.js'
 import { sliderHtml, wireSliders } from './slider.js'
+import { cutout } from './cutout.js'
 
 const $ = s => document.querySelector(s)
 const app = $('#app')
@@ -414,7 +415,7 @@ function openDetail(id, from) {
   autoNotes(w)
   const el = openSheet(detailView(w, S.doc, isWriting(id), isFinding(id)), 'detail-sheet', el => { wireScore(el, w); wireRegion(el, w); wireSwipe(el) })
   photoGlide(from?.querySelector('img'), el)
-  parallax(el, el.querySelector('.d-bottle'), .32)
+  heroFade(el)
   el.dataset.id = id
 }
 // Swipe a tasting left to show Edit and Remove.
@@ -614,6 +615,36 @@ function wireScore(el, w) {
     }, 400)
   })
 }
+
+// Clean bottle photos: every photo we keep has its white background taken off once, on whichever
+// device gets to it first. label 1 = kept as found, 2 = background removed, 3 = checked, nothing to remove.
+let cleaning = false
+async function cleanLabels() {
+  if (cleaning || DEMO || !user) return
+  cleaning = true
+  try {
+    for (;;) {
+      const w = S.doc.wines.find(x => x.label === 1 && !(Date.now() - (+x.cutTry || 0) < 864e5))
+      if (!w) break
+      const id = w.id, bust = labelBust(id)
+      let res = 0
+      try {
+        const r = await fetch(`${labelUrl(id)}?v=c${Date.now()}`, { credentials: 'same-origin', cache: 'no-store' })
+        if (!r.ok) throw new Error('fetch ' + r.status)
+        const out = await cutout(await r.blob())
+        const c = W(id)
+        if (!c || c.label !== 1 || labelBust(id) !== bust) continue // a new photo arrived meanwhile
+        if (out) await uploadLabel(id, out)
+        res = out ? 2 : 3
+      } catch (e) { console.warn('cutout', e?.message || e) }
+      const c = W(id); if (!c || c.label !== 1) continue
+      if (res) { c.label = res; delete c.cutTry } else c.cutTry = Date.now()
+      c.bu = Date.now(); commit()
+      if (res === 2) { render(); refreshDetail() }
+    }
+  } finally { cleaning = false }
+}
+onChange(() => { if (!cleaning && user && S.doc?.wines?.some(x => x.label === 1)) setTimeout(cleanLabels, 1500) })
 
 // ----- tasting session -----
 // Follows the order a sommelier tastes in: appearance, nose, palate, conclusion.

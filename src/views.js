@@ -7,13 +7,14 @@ import {
 import { REG, CEN, mapSvg, inMap } from './map.js'
 import { I } from './icons.js'
 import { labelUrl, labelBust, DEMO, tid } from './store.js'
-const labelSrc = id => DEMO ? labelUrl(id) : `${labelUrl(id)}?v=${labelBust(id)}`
+const labelSrc = w => DEMO ? labelUrl(w.id) : `${labelUrl(w.id)}?v=${labelBust(w.id) || 'l' + w.label}`
 // If our saved copy can't load, try the original link once, then show the empty frame.
 const NOPIC = `onerror="if(this.dataset.alt){this.src=this.dataset.alt;this.removeAttribute('data-alt')}else this.replaceWith(Object.assign(document.createElement('span'),{className:'pic-miss'}))"`
 // Clean bottle photo (your own upload, or a pasted link e.g. from LCBO); the drawn sage bottle if there is none.
-// White photo backgrounds blend into the cream page (mix-blend-mode in styles.css).
+// Photos we keep have their white background taken off (label 2, see cutout.js); any others blend
+// into the cream page (mix-blend-mode in styles.css).
 export const pic = (w, cls = '') => w.label
-  ? `<img class="bottle-pic ${cls}" src="${labelSrc(w.id)}" alt="${esc(w.name)}" loading="lazy" ${w.img ? `data-alt="${esc(w.img)}" referrerpolicy="no-referrer" ` : ''}${NOPIC}>`
+  ? `<img class="bottle-pic ${cls}${w.label === 2 ? ' cut' : ''}" src="${labelSrc(w)}" alt="${esc(w.name)}" loading="lazy" ${w.img ? `data-alt="${esc(w.img)}" referrerpolicy="no-referrer" ` : ''}${NOPIC}>`
   : w.img
     ? `<img class="bottle-pic ${cls}" src="${esc(w.img)}" alt="${esc(w.name)}" loading="lazy" referrerpolicy="no-referrer" ${NOPIC}>`
     : bottleSvg(w, cls)
@@ -586,7 +587,7 @@ export function detailView(w, doc, writing = false, finding = false) {
     ['Community', w.ct ? w.ct + ' / 100' : ''], ['Added', fmtDate(w.added)],
   ].filter(f => f[1])
   return `<div class="detail">
-    <div class="d-top"><button class="icon-btn" data-close aria-label="Back">${I.back}</button><button class="icon-btn" data-edit="${esc(w.id)}" aria-label="Edit wine">${I.edit}</button></div>
+    <div class="d-top"><button class="icon-btn" data-close aria-label="Back">${I.back}</button><span class="d-mini" aria-hidden="true">${esc(H.title || w.name)}${w.vintage ? ` <i>${esc(w.vintage)}</i>` : ''}</span><button class="icon-btn" data-edit="${esc(w.id)}" aria-label="Edit wine">${I.edit}</button></div>
     <div class="d-hero pic-hero">
       <div class="d-bottle">${pic(w, 'huge')}</div>
       ${finding ? '<div class="pic-finding"><span class="dots3"><i></i><i></i><i></i></span>Finding the bottle photo…</div>' : w.label || w.img ? `<button class="pic-note" data-picfix="${esc(w.id)}">${w.img && w.pic?.src ? `From ${esc(w.pic.src)}${w.pic.match && w.pic.match !== 'exact' ? ' · ' + esc(w.pic.match) : ''}` : ''}<u>Change photo</u></button>` : `<div class="photo-acts">
@@ -595,6 +596,7 @@ export function detailView(w, doc, writing = false, finding = false) {
         <button class="photo-btn" data-imglink="${esc(w.id)}">Paste photo link</button>
       </div>`}
     </div>
+    <div class="d-body">
     <div class="d-head">
       <div class="eyebrow spaced">${esc(H.app)}</div>
       <h1 class="serif">${esc(H.title)}</h1>
@@ -632,6 +634,7 @@ export function detailView(w, doc, writing = false, finding = false) {
         <div class="regmap" data-regmap></div>
         <div class="rm-cap"><h2 class="serif">${esc(regionOnly(w) || w.country)}</h2><span class="rm-coord">${esc(regionOnly(w) && w.country ? w.country : '')}</span></div>
         ${k.r ? `<p class="p">${esc(k.r)}</p>` : ''}</section>` : ''}
+    </div>
     </div>
     <div class="d-actions">
       ${inStock(w)

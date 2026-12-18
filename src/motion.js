@@ -209,3 +209,21 @@ export function parallax(scroller, el, rate = .3) {
   ;(scroller === window ? window : scroller).addEventListener('scroll', () => { if (!raf) raf = requestAnimationFrame(run) }, { passive: true })
   run()
 }
+
+// Bottle page: the bottle stays where it is and quietly recedes (a little smaller, then gone) while the
+// details rise over it on a solid panel, so text never runs across the bottle.
+export function heroFade(sheet) {
+  if (!sheet) return
+  let raf = 0
+  const run = () => {
+    raf = 0
+    const hero = sheet.querySelector('.d-hero'); if (!hero) return
+    const y = sheet.scrollTop, h = hero.offsetHeight
+    const k = Math.min(1, Math.max(0, y / (h * 0.8)))
+    // Once the name reaches the top, a slim bar with the name fades in behind the buttons.
+    const head = sheet.querySelector('.d-head h1'), t = head ? Math.min(1, Math.max(0, (sheet.getBoundingClientRect().top + 72 - head.getBoundingClientRect().top) / 44)) : 0
+    sheet.style.setProperty('--k', k.toFixed(3)); sheet.style.setProperty('--t', t.toFixed(3))
+  }
+  sheet.addEventListener('scroll', () => { if (!raf) raf = requestAnimationFrame(run) }, { passive: true })
+  run()
+}
