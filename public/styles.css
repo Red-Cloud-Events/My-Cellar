@@ -1134,7 +1134,7 @@ body.pulling .screen, body.pulling .sheet.under { transition: none }
 
 /* ---------- Home: most recent bottle as a soft card, with wine pouring into a glass ---------- */
 .me .now { background: #E3E6D9; border: 0; border-radius: 18px; padding: 14px 16px 14px 14px; margin: 4px 0 8px; box-shadow: var(--lift-1) }
-.me .now .now-pic { width: 52px; height: 72px; border-radius: 10px; background: rgba(255, 255, 255, .55) !important }
+.me .now .now-pic { width: 52px; height: 72px; border-radius: 10px; background: transparent !important }
 .me .now .lscore { margin-right: 2px }
 .pour { width: 18px; height: 26px; flex: none; overflow: visible; margin: -8px 2px -2px 0 }
 .pour-g { fill: none; stroke: var(--sage); stroke-width: 1.1; stroke-linecap: round; stroke-linejoin: round }
@@ -1217,3 +1217,10 @@ html { touch-action: pan-x pan-y; -webkit-text-size-adjust: 100%; text-size-adju
 .d-mini { position: absolute; left: 72px; right: 72px; top: 27px; text-align: center; font: 400 17px/1.2 var(--serif); color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; opacity: var(--t, 0); transform: translateY(calc((1 - var(--t, 0)) * 8px)); pointer-events: none }
 .d-mini i { font: italic 400 15px var(--text); color: var(--mute) }
 .detail .d-top .icon-btn { box-shadow: 0 2px 14px rgba(0, 0, 0, calc(.06 * (1 - var(--t, 0)))) }
+
+/* Bottle page: Tasting notes in the same dark green as The winemaker */
+.detail .card.cream { background: var(--sage); color: var(--cream) }
+.detail .card.cream .cream-h { color: rgba(245, 245, 238, .7) }
+.detail .card.cream .mini { color: var(--cream) }
+.detail .card.cream .quote { color: var(--cream) }
+.detail .card.cream .quote.dim, .detail .card.cream .writing { color: rgba(245, 245, 238, .65) }

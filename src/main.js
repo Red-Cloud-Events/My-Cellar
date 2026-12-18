@@ -618,6 +618,15 @@ function wireScore(el, w) {
 
 // Clean bottle photos: every photo we keep has its white background taken off once, on whichever
 // device gets to it first. label 1 = kept as found, 2 = background removed, 3 = checked, nothing to remove.
+// Puts the cleaned photo in place on screen without redrawing the page: loads it first, then swaps.
+function swapPic(id) {
+  const url = `${labelUrl(id)}?v=${labelBust(id)}`, key = `${labelUrl(id)}?`
+  const imgs = [...document.querySelectorAll('img.bottle-pic')].filter(i => i.getAttribute('src')?.startsWith(key))
+  if (!imgs.length) return
+  const pre = new Image()
+  pre.onload = () => imgs.forEach(i => { i.src = url; i.classList.add('cut') })
+  pre.src = url
+}
 let cleaning = false
 async function cleanLabels() {
   if (cleaning || DEMO || !user) return
@@ -640,7 +649,7 @@ async function cleanLabels() {
       const c = W(id); if (!c || c.label !== 1) continue
       if (res) { c.label = res; delete c.cutTry } else c.cutTry = Date.now()
       c.bu = Date.now(); commit()
-      if (res === 2) { render(); refreshDetail() }
+      if (res === 2) swapPic(id)
     }
   } finally { cleaning = false }
 }
