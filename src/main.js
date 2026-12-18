@@ -210,6 +210,7 @@ function wireCarousel() {
 
 // ---------- sheets (full-screen panels) ----------
 const stack = []
+let lastPull = Date.now()
 function openSheet(html, cls = '', onMount) {
   const el = document.createElement('div')
   el.className = 'sheet ' + cls
@@ -274,7 +275,7 @@ function remember(w) {
   delete w.picOff; w.bu = Date.now()
   if (DEMO) return
   const url = w.img
-  keepPhoto(w.id, url).then(ok => { const c = W(w.id); if (ok && c && c.img === url) { c.label = 1; c.bu = Date.now(); commit(); render() } })
+  keepPhoto(w.id, url).then(ok => { const c = W(w.id); if (!c || c.img !== url) return; if (ok) { c.label = 1; delete c.keepTry } else c.keepTry = Date.now(); c.bu = Date.now(); commit(); render() })
 }
 // Once per launch: copy any photos that are still only web links.
 let backingUp = false
@@ -282,8 +283,12 @@ async function rememberAll() {
   if (backingUp || DEMO) return
   backingUp = true
   let n = 0
-  for (const w of S.doc.wines.filter(w => w.img && !w.label)) {
-    if (await keepPhoto(w.id, w.img)) { const c = W(w.id); if (c) { c.label = 1; c.bu = Date.now(); n++ } }
+  // A photo whose shop keeps turning us away is tried again every two days, not at every launch.
+  for (const w of S.doc.wines.filter(w => w.img && !w.label && !(Date.now() - (w.keepTry || 0) < 2 * 864e5))) {
+    const url = w.img, ok = await keepPhoto(w.id, url), c = W(w.id)
+    if (!c || c.img !== url) continue
+    if (ok) { c.label = 1; delete c.keepTry } else c.keepTry = Date.now()
+    c.bu = Date.now(); n++
   }
   backingUp = false
   if (n) { commit(); render() }
@@ -952,7 +957,7 @@ async function checkVersion() {
     if (v && v !== myV && sessionStorage.getItem('mc-reloaded') !== v) { sessionStorage.setItem('mc-reloaded', v); location.reload() }
   } catch { /* offline */ }
 }
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { checkVersion(); if (user && !aiKey()) syncKey() } })
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { checkVersion(); if (user && !aiKey()) syncKey(); if (user && !stack.length && Date.now() - lastPull > 20e3) { lastPull = Date.now(); pull().then(() => { if (user && !stack.length) render() }) } } })
 window.addEventListener('pageshow', e => { if (e.persisted) checkVersion() })
 checkVersion()
 // No offline copy: it kept old versions on phones. Remove any left from earlier versions.

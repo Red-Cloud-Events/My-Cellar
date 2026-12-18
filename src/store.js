@@ -66,7 +66,7 @@ export function clearLocal() {
 // - Background work (AI notes, photos): the copy where it happened last wins, so it never overwrites a score.
 // - Nothing only one copy has is lost: tastings from both are kept, a score is never dropped,
 //   and a photo stays unless it was removed on purpose.
-const BG = ['know', 'knowPrev', 'knowRedo', 'noteErr', 'img', 'label', 'pic', 'picTry', 'picOff', 'bu']
+const BG = ['know', 'knowPrev', 'knowRedo', 'noteErr', 'img', 'label', 'pic', 'picTry', 'picOff', 'keepTry', 'bu']
 const tkey = t => [t.d, t.score, t.notes, t.hue, (t.aromas || []).join('/')].join('|')
 function keepExtras(win, other) {
   const w = { ...win }
@@ -190,8 +190,20 @@ const toDataUrl = blob => new Promise((ok, no) => { const r = new FileReader(); 
 export async function keepPhoto(id, url) {
   if (DEMO || !url) return false
   const res = await fetch('/api/photo', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id, url }), credentials: 'same-origin' }).catch(() => null)
-  if (!res?.ok) return false
-  labelCache.set(id, Date.now()); return true
+  if (res?.ok) { labelCache.set(id, Date.now()); return true }
+  if (res?.status === 401) return false
+  // The shop turned our server away: try copying it from this device instead
+  // (works when the shop lets other sites read its images).
+  try {
+    const img = await new Promise((ok, no) => { const i = new Image(); i.crossOrigin = 'anonymous'; i.onload = () => ok(i); i.onerror = no; i.src = url })
+    const k = Math.min(1, 1400 / Math.max(img.naturalWidth, img.naturalHeight))
+    const c = document.createElement('canvas'); c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k)
+    const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height)
+    const blob = await new Promise(ok => c.toBlob(ok, 'image/jpeg', 0.86))
+    if (!blob) return false
+    await uploadLabel(id, blob)
+    return true
+  } catch { return false }
 }
 export async function uploadLabel(id, blob) {
   if (DEMO) { localStorage.setItem('mc-label-' + id, await toDataUrl(blob)); labelCache.set(id, Date.now()); return }
