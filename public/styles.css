@@ -1239,3 +1239,4 @@ html { touch-action: pan-x pan-y; -webkit-text-size-adjust: 100%; text-size-adju
 /* No tiles behind bottle photos: the bottle sits straight on the page or card */
 .pic-box, .me .now .now-pic, .sb-pic, .rthumb.pic-box, .wpic, .dn-pic, .lthumb.pic-box { background: transparent !important; box-shadow: none !important }
 .pic-box { overflow: hidden }
+.style-card .st-note { font: italic 400 17px/1.5 var(--text); color: var(--ink); margin: 0; max-width: 560px }
