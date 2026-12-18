@@ -311,6 +311,34 @@ function autoPhoto(w, force = false) {
 // The wine's details changed (e.g. vintage 2025 -> 2022): rewrite all its notes for the new details.
 // A different wine (name or producer changed) also gets a fresh photo, unless you added the photo yourself.
 // The old notes come back if the rewrite fails.
+// What a wine's notes were written for. If the bottle's details change, the notes are out of date.
+const FP = ['producer', 'name', 'vintage', 'type', 'grape', 'country', 'region']
+const fp = w => FP.map(k => String(w[k] ?? '').trim().toLowerCase()).join('|')
+// Notes from before we kept that record: out of date if they talk about a different year.
+function staleNotes(w) {
+  const k = w.know; if (!k || (!k.k && !k.m)) return false
+  if (k.for) return k.for !== fp(w)
+  if (!w.vintage) return false
+  const yrs = (k.k || '').match(/\b(19[5-9]\d|20[0-4]\d)\b/g) || []
+  return yrs.length > 0 && !yrs.includes(String(w.vintage))
+}
+// Rewrite any notes that no longer match their bottle (edits made on another device, an older
+// version of the app, or a device without the AI key). Once per wine per launch.
+const sweptNotes = new Set()
+function refreshStale() {
+  if (DEMO || !user) return
+  // Older notes that still match: remember what they were written for, so a later edit is noticed.
+  let n = 0
+  for (const w of S.doc.wines) if (w.know && (w.know.k || w.know.m) && !w.know.for && !staleNotes(w)) { w.know.for = fp(w); w.bu = Date.now(); n++ }
+  if (!aiKey()) { if (n) commit(); return }
+  for (const w of S.doc.wines) {
+    if (sweptNotes.has(w.id) || writing.has(w.id) || !staleNotes(w)) continue
+    sweptNotes.add(w.id)
+    const was = (w.know.for || '').split('|'), now = fp(w).split('|')
+    redoInfo(w, !!w.know.for && (was[0] !== now[0] || was[1] !== now[1]), !w.know.for || was[2] !== now[2])
+  }
+  commit()
+}
 function redoInfo(w, newWine, newYear) {
   if (newYear) { w.drinkFrom = ''; w.drinkBy = '' }
   if (!aiKey()) return
@@ -325,9 +353,10 @@ function autoNotes(w) {
   if (w && !w.label && !w.img) setTimeout(() => autoPhoto(w), 0)
   if (!w || w.know?.m || !aiKey() || writing.has(w.id) || tried.has(w.id)) return
   writing.add(w.id); tried.add(w.id)
+  const asked = fp(w)
   aiDeepen(w, S.doc.wines, S.doc.profile || '')
     .then(d => { const c = W(w.id) || w; const { dw, ...k } = d; if (dw && !c.drinkFrom && !c.drinkBy) { [c.drinkFrom, c.drinkBy] = dw; c.u = Date.now() }
-      c.know = { ...(c.know || {}), ...k, n: c.know?.n || d.n || '', k: d.k || c.know?.k || '', t: d.t || c.know?.t || '' }; delete c.noteErr; delete c.knowPrev; c.bu = Date.now(); commit() })
+      c.know = { ...(c.know || {}), ...k, n: c.know?.n || d.n || '', k: d.k || c.know?.k || '', t: d.t || c.know?.t || '', for: asked }; delete c.noteErr; delete c.knowPrev; c.bu = Date.now(); commit() })
     .catch(e => { console.warn('notes', e.message); const c = W(w.id) || w; c.noteErr = String(e.message || 'error').slice(0, 120); if (!c.know && c.knowPrev) { c.know = c.knowPrev; delete c.knowPrev; commit() } tried.delete(w.id) })
     .finally(() => { writing.delete(w.id); refreshDetail(); stack[stack.length - 1]?.el.querySelectorAll('.maker, .tips').forEach(x => x.classList.add('fresh')) })
 }
@@ -931,6 +960,7 @@ async function start() {
   await syncKey()
   await pull()
   render()
+  refreshStale()
   if (!DEMO && user) migrateLabels().then(n => { if (n) render() }).then(rememberAll)
 }
 
@@ -957,7 +987,7 @@ async function checkVersion() {
     if (v && v !== myV && sessionStorage.getItem('mc-reloaded') !== v) { sessionStorage.setItem('mc-reloaded', v); location.reload() }
   } catch { /* offline */ }
 }
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { checkVersion(); if (user && !aiKey()) syncKey(); if (user && !stack.length && Date.now() - lastPull > 20e3) { lastPull = Date.now(); pull().then(() => { if (user && !stack.length) render() }) } } })
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { checkVersion(); if (user && !aiKey()) syncKey(); if (user && !stack.length && Date.now() - lastPull > 20e3) { lastPull = Date.now(); pull().then(() => { if (user && !stack.length) { render(); refreshStale() } }) } } })
 window.addEventListener('pageshow', e => { if (e.persisted) checkVersion() })
 checkVersion()
 // No offline copy: it kept old versions on phones. Remove any left from earlier versions.
