@@ -92,17 +92,29 @@ function tonightHtml() {
     ${L.length > 1 ? `<span class="tn-dots">${L.map((_, i) => `<i class="${i ? '' : 'on'}"></i>`).join('')}</span>` : ''}</div>`
 }
 let tonightTimer = 0
+// Cycles on its own every few seconds; a sideways swipe (or a tap on a dot) moves it by hand.
 function tonightCycle() {
   clearInterval(tonightTimer)
   const box = document.getElementById('tonight'); if (!box) return
   const items = [...box.querySelectorAll('.tn')], dots = [...box.querySelectorAll('.tn-dots i')]
-  if (items.length < 2 || reduced()) return
-  let k = 0
-  tonightTimer = setInterval(() => {
-    if (!box.isConnected) return clearInterval(tonightTimer)
-    k = (k + 1) % items.length
-    items.forEach((x, i) => x.classList.toggle('on', i === k)); dots.forEach((x, i) => x.classList.toggle('on', i === k))
-  }, 4500)
+  if (items.length < 2) return
+  let k = 0, x0 = null, y0 = 0, swiped = false
+  const show = (n, dir = 1) => {
+    const prev = k; k = (n + items.length) % items.length
+    items.forEach((x, i) => { x.classList.toggle('on', i === k); x.style.setProperty('--dx', i === prev ? `${-dir * 24}px` : `${dir * 24}px`) })
+    dots.forEach((x, i) => x.classList.toggle('on', i === k))
+  }
+  const auto = () => { clearInterval(tonightTimer); if (!reduced()) tonightTimer = setInterval(() => box.isConnected ? show(k + 1) : clearInterval(tonightTimer), 4500) }
+  box.addEventListener('pointerdown', e => { x0 = e.clientX; y0 = e.clientY; swiped = false })
+  box.addEventListener('pointerup', e => {
+    if (x0 == null) return
+    const dx = e.clientX - x0, dy = e.clientY - y0; x0 = null
+    if (Math.abs(dx) > 30 && Math.abs(dx) > Math.abs(dy)) { swiped = true; show(k + (dx < 0 ? 1 : -1), dx < 0 ? 1 : -1); auto() }
+  })
+  box.addEventListener('pointercancel', () => { x0 = null })
+  box.addEventListener('click', e => { if (swiped) { e.stopPropagation(); e.preventDefault(); swiped = false } }, true)
+  dots.forEach((d, i) => d.addEventListener('click', e => { e.stopPropagation(); if (i !== k) { show(i, i > k ? 1 : -1); auto() } }))
+  auto()
 }
 
 // Opening screen: the welcome picture, then the PIN (or one button once this device knows it).
