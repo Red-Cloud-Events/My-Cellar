@@ -66,7 +66,7 @@ export function clearLocal() {
 // - Background work (AI notes, photos): the copy where it happened last wins, so it never overwrites a score.
 // - Nothing only one copy has is lost: tastings from both are kept, a score is never dropped,
 //   and a photo stays unless it was removed on purpose.
-const BG = ['know', 'noteErr', 'img', 'label', 'pic', 'picTry', 'picOff', 'bu']
+const BG = ['know', 'knowPrev', 'knowRedo', 'noteErr', 'img', 'label', 'pic', 'picTry', 'picOff', 'bu']
 const tkey = t => [t.d, t.score, t.notes, t.hue, (t.aromas || []).join('/')].join('|')
 function keepExtras(win, other) {
   const w = { ...win }
@@ -76,8 +76,12 @@ function keepExtras(win, other) {
   const hasPic = x => x.label || x.img
   if (!hasPic(w) && hasPic(lose) && !((+w.picOff || 0) > (+lose.bu || +lose.u || 0))) { w.label = lose.label; w.img = lose.img; if (lose.pic) w.pic = lose.pic }
   else if (w.label && !w.img && lose.img && !w.picOff) w.img = lose.img
-  if (!w.know?.n && lose.know?.n) w.know = { ...(lose.know || {}), ...(w.know || {}), n: lose.know.n }
-  else if (!w.know && lose.know) w.know = lose.know
+  // notes being rewritten for new details: don't bring back the old ones from the other copy
+  const redo = +w.knowRedo || 0, loseAt = Math.max(+lose.bu || 0, +lose.u || 0)
+  if (redo <= loseAt) {
+    if (!w.know?.n && lose.know?.n) w.know = { ...(lose.know || {}), ...(w.know || {}), n: lose.know.n }
+    else if (!w.know && lose.know) w.know = lose.know
+  }
   // tastings: keep every one from both copies
   const seen = new Set((w.tastings || []).map(tkey)), extra = (other.tastings || []).filter(t => !seen.has(tkey(t)))
   if (extra.length) {

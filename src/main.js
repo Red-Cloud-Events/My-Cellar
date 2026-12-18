@@ -303,13 +303,27 @@ function autoPhoto(w, force = false) {
     .finally(() => { finding.delete(w.id); const c = W(w.id) || w; c.picTry = c.bu = Date.now(); commit(); refreshDetail(); render() })
 }
 
+// The wine's details changed (e.g. vintage 2025 -> 2022): rewrite all its notes for the new details.
+// A different wine (name or producer changed) also gets a fresh photo, unless you added the photo yourself.
+// The old notes come back if the rewrite fails.
+function redoInfo(w, newWine, newYear) {
+  if (newYear) { w.drinkFrom = ''; w.drinkBy = '' }
+  if (!aiKey()) return
+  if (w.know) w.knowPrev = w.know
+  delete w.know; delete w.noteErr
+  w.knowRedo = w.bu = Date.now()
+  tried.delete(w.id)
+  if (newWine && w.pic) { if (w.label) deleteLabel(w.id).catch(() => {}); w.label = 0; delete w.img; delete w.pic; delete w.picTry }
+  setTimeout(() => autoNotes(W(w.id) || w), 0)
+}
 function autoNotes(w) {
   if (w && !w.label && !w.img) setTimeout(() => autoPhoto(w), 0)
   if (!w || w.know?.m || !aiKey() || writing.has(w.id) || tried.has(w.id)) return
   writing.add(w.id); tried.add(w.id)
   aiDeepen(w, S.doc.wines, S.doc.profile || '')
-    .then(d => { const c = W(w.id) || w; c.know = { ...(c.know || {}), ...d, n: c.know?.n || d.n || '', k: d.k || c.know?.k || '', t: d.t || c.know?.t || '' }; delete c.noteErr; c.bu = Date.now(); commit() })
-    .catch(e => { console.warn('notes', e.message); const c = W(w.id) || w; c.noteErr = String(e.message || 'error').slice(0, 120); tried.delete(w.id) })
+    .then(d => { const c = W(w.id) || w; const { dw, ...k } = d; if (dw && !c.drinkFrom && !c.drinkBy) { [c.drinkFrom, c.drinkBy] = dw; c.u = Date.now() }
+      c.know = { ...(c.know || {}), ...k, n: c.know?.n || d.n || '', k: d.k || c.know?.k || '', t: d.t || c.know?.t || '' }; delete c.noteErr; delete c.knowPrev; c.bu = Date.now(); commit() })
+    .catch(e => { console.warn('notes', e.message); const c = W(w.id) || w; c.noteErr = String(e.message || 'error').slice(0, 120); if (!c.know && c.knowPrev) { c.know = c.knowPrev; delete c.knowPrev; commit() } tried.delete(w.id) })
     .finally(() => { writing.delete(w.id); refreshDetail(); stack[stack.length - 1]?.el.querySelectorAll('.maker, .tips').forEach(x => x.classList.add('fresh')) })
 }
 
@@ -505,14 +519,18 @@ function wineForm(id) {
     let tgt = w
     const drank = !id && d.where === 'drank'
     if (drank) clean.qty = 0
+    const KEYS = ['name', 'producer', 'vintage', 'type', 'grape', 'country', 'region']
+    const changed = id ? KEYS.filter(k => String(w[k] ?? '') !== String(clean[k] ?? '')) : []
+    const ownWindow = id && ['drinkFrom', 'drinkBy'].some(k => String(w[k] ?? '') !== String(clean[k] ?? ''))
     if (id) Object.assign(w, clean, { u: Date.now() })
     else { tgt = { id: uid(), consumed: 0, rating: 0, added: today(), ...clean, u: Date.now() }; S.doc.wines.push(tgt) }
     if (d.note && !tgt.know?.n) tgt.know = { ...(tgt.know || {}), n: d.note }
     const link = (d.img || '').trim()
     if (/^https:\/\/\S+$/i.test(link)) { if (link !== tgt.img) { tgt.img = link; tgt.label = 0; remember(tgt) } } else if (!link && id) delete tgt.img
+    if (changed.length) redoInfo(tgt, changed.some(k => k === 'name' || k === 'producer'), changed.includes('vintage') && !ownWindow)
     commit(); closeSheet(); refreshDetail(); render(); if (!id) autoNotes(tgt)
     if (drank) { setTimeout(() => tastingSession(tgt.id), 380); return }
-    toast(id ? 'Saved ✓' : 'Added to your cellar ✓')
+    toast(id ? (changed.length && aiKey() ? 'Saved ✓ · Updating the notes…' : 'Saved ✓') : 'Added to your cellar ✓')
   })
 }
 

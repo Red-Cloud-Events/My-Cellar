@@ -114,7 +114,7 @@ export async function aiFill({ text = '', image = null }) {
 const DEEP = {
   type: 'object',
   additionalProperties: false,
-  required: ['tasting', 'information', 'palate', 'pairing', 'serving', 'compare', 'winemaker', 'website', 'region', 'lat', 'lon'],
+  required: ['tasting', 'information', 'palate', 'pairing', 'serving', 'compare', 'winemaker', 'website', 'region', 'lat', 'lon', 'drinkFrom', 'drinkBy'],
   properties: {
     tasting: { type: 'string', description: 'one or two sentences: how this wine typically smells and tastes (fruit, structure, finish)' },
     information: { type: 'string', description: '2-3 sentences: the appellation and its rules or rank, the style, and what the vintage was like' },
@@ -127,6 +127,8 @@ const DEEP = {
     region: { type: 'string', description: '2 sentences about the region: climate, soils, what it is known for' },
     lat: { type: 'number', description: 'latitude of the wine region centre' },
     lon: { type: 'number', description: 'longitude of the wine region centre' },
+    drinkFrom: { type: 'integer', description: 'first year this exact vintage is at its best to drink, or 0 if unsure' },
+    drinkBy: { type: 'integer', description: 'last year this exact vintage is at its best to drink, or 0 if unsure' },
   },
 }
 const DEEP_PROMPT = `You write the notes on one bottle's page in a personal wine cellar app. The tone is calm, knowledgeable and concise, like a good sommelier. Plain text only, no markdown. Search the web first: look for the winery's own website, and the wine on shop or critic pages, so the winemaker story and facts are right. Be accurate: if you cannot confirm a fact about a small producer, say what is typical of the region instead of making it up. Your final answer is only the JSON.`
@@ -141,6 +143,7 @@ Other wines in this cellar and tasting log: ${others || 'none yet'}.${profile ? 
   return {
     n: clean(d.tasting), k: clean(d.information), t: clean(d.palate), p: clean(d.pairing), s: clean(d.serving), c: clean(d.compare),
     m: clean(d.winemaker), r: clean(d.region), w: /^https:\/\/[^\s"<>]+$/.test(clean(d.website)) ? clean(d.website) : '', ...(ok(d.lat, -90, 90) && ok(d.lon, -180, 180) && (d.lat || d.lon) ? { ll: [d.lon, d.lat] } : {}),
+    ...(ok(d.drinkFrom, 1900, 2150) && ok(d.drinkBy, d.drinkFrom, 2200) ? { dw: [d.drinkFrom, d.drinkBy] } : {}),
   }
 }
 
