@@ -7,7 +7,9 @@ const enc = new TextEncoder()
 const b64 = (buf: ArrayBuffer) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
 export const authStore = () => getStore({ name: 'auth', consistency: 'strong' })
 export const YEAR = 365 * 864e5
-export type User = { uid: string, name: string, salt: string, hash: string, ver: number, owner?: boolean, ai?: boolean, created?: number }
+// A passkey (Face ID / Touch ID) saved for a profile. The key itself never leaves the device; we keep its public half.
+export type Cred = { id: string, pk: string, counter: number, transports?: string[], created: number, label?: string }
+export type User = { uid: string, name: string, salt: string, hash: string, ver: number, owner?: boolean, ai?: boolean, created?: number, creds?: Cred[] }
 type Users = Record<string, Omit<User, 'uid'>>
 
 async function secret(): Promise<string> {

@@ -15,7 +15,7 @@ export type Invite = { by: string, created: number, exp: number, used?: string }
 export default async (req: Request, context: Context) => {
   if (req.method === 'GET') {
     const users = await getUsers(), me = await authed(req)
-    return json({ setup: !Object.keys(users).length, authed: !!me, uid: me?.uid, name: me?.name, owner: !!me?.owner, many: Object.keys(users).length > 1 })
+    return json({ setup: !Object.keys(users).length, authed: !!me, uid: me?.uid, name: me?.name, owner: !!me?.owner, many: Object.keys(users).length > 1, face: Object.values(users).some(u => u.creds?.length), myFace: me?.creds?.length || 0 })
   }
   if (req.method === 'DELETE') return json({ ok: true }, 200, { 'set-cookie': clearCookie })
   if (req.method !== 'POST') return json({ error: 'Method not allowed' }, 405)

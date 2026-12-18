@@ -20,6 +20,8 @@
     "@netlify/blobs": "^11.1.13",
     "@netlify/functions": "^7.0.0",
     "@netlify/identity": "^2.0.1",
+    "@simplewebauthn/browser": "^13.3.0",
+    "@simplewebauthn/server": "^13.3.3",
     "fflate": "^0.8.4",
     "topojson-client": "^3.1.0",
     "world-atlas": "^2.0.2"

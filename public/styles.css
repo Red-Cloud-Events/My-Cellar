@@ -1045,3 +1045,11 @@ svg:has(.rg.on) .rg:not(.on) { opacity: .4 }
 .te-score-h span { font: 400 11.5px var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--mute); flex: 1 }
 .te-score-h b { font: 400 34px var(--serif) }
 .te-score-h small { font: italic 400 15px var(--text); color: var(--mute) }
+
+/* ---------- Face ID sign-in ---------- */
+.pin.face-in { margin-top: 34px; gap: 6px }
+.btn.enter.face { display: inline-flex; align-items: center; gap: 12px; padding-inline: 28px }
+.btn.enter.face svg { width: 22px; height: 22px }
+.btn.enter.face:disabled { opacity: .6 }
+.pin.face-in .pin-msg { margin: 10px 0 0 }
+.pin.face-in .pin-switch { margin-top: 4px }

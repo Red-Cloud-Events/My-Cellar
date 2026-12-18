@@ -58,6 +58,12 @@ function welcomePic() { try { return localStorage.getItem(HERO_KEY) || window.MC
 const WHO = 'mc-who'
 const knownWho = () => { try { return JSON.parse(localStorage.getItem(WHO) || 'null') } catch { return null } }
 let manyProfiles = false, askName = false, joinTok = '', joinBy = '', joinName = ''
+// Profiles and invite links are built but switched off for now (personal use). Set to true to open them up.
+const PROFILES = false
+// Face ID (passkeys): faceOn = someone has saved one; faceOk = this device can use it; showPad = PIN chosen instead.
+let faceOn = false, faceOk = false, showPad = false
+const FACE = /iPhone|iPad/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1) ? 'Face ID' : /Macintosh/.test(navigator.userAgent) ? 'Touch ID' : 'your fingerprint'
+const faceReady = (async () => { try { faceOk = !DEMO && !!window.PublicKeyCredential && await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable() } catch { faceOk = false } })()
 
 // Opening screen: the welcome picture, then the PIN (or one button once this device knows it).
 let pinMode = 'enter', pinFirst = ''
@@ -72,7 +78,11 @@ function welcomeView(withPin = false) {
       <span class="cover-hi">${joinTok ? `<b>${esc(joinBy)}</b> invited you` : `Welcome back${name ? `, <b>${esc(name)}</b>` : ''}`}</span>
       <div class="lockup one"><b>Decant</b></div>
       <p class="cover-blurb">Every bottle you own, the moment to open it,<br>and why you loved it.</p>
-      ${withPin ? `<div class="pin" id="pin"><div class="pin-t">${title}</div>${pinMode === 'enter' && askName ? '<input class="pin-name" id="pinName" placeholder="Your name" autocomplete="username" autocapitalize="words" spellcheck="false">' : ''}
+      ${withPin && pinMode === 'enter' && faceOn && faceOk && !showPad && !askName ? `<div class="pin face-in" id="pin">
+        <button class="btn enter face" data-act="face">${I.face}<span>Sign in with ${FACE}</span></button>
+        <div class="pin-msg" id="pinMsg"></div>
+        <button class="pin-switch" data-act="usepin">Use PIN instead</button></div>`
+      : withPin ? `<div class="pin" id="pin"><div class="pin-t">${title}</div>${pinMode === 'enter' && askName ? '<input class="pin-name" id="pinName" placeholder="Your name" autocomplete="username" autocapitalize="words" spellcheck="false">' : ''}
         <div class="pin-dots" id="pinDots">${'<i></i>'.repeat(4)}</div><div class="pin-msg" id="pinMsg">${pinMode === 'setup' ? (joinTok ? `You'll use it with your name, ${esc(joinName)}, to open your cellar.` : 'Only you need this.') : ''}</div>
         <div class="pin-pad">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<button data-pin="${n}">${n}</button>`).join('')}<span></span><button data-pin="0">0</button><button data-pin="del" aria-label="Delete">${I.back}</button></div>
         ${pinMode === 'enter' && manyProfiles && !askName ? `<button class="pin-switch" data-act="notme">Not ${esc(name || 'you')}?</button>` : ''}</div>`
@@ -112,6 +122,57 @@ async function pinKey(k) {
     setTimeout(() => start(), reduced() ? 0 : 380)
   } catch { msg.textContent = 'No connection. Try again.'; pinBuf = '' }
   finally { pinBusy = false }
+}
+
+async function faceSignIn() {
+  const msg = document.getElementById('pinMsg'), btn = document.querySelector('[data-act=face]')
+  if (btn?.disabled) return
+  if (btn) btn.disabled = true
+  if (msg) msg.textContent = ''
+  try {
+    const { startAuthentication } = await import('@simplewebauthn/browser')
+    const o = await (await fetch('/api/passkey', { method: 'POST', headers: { 'content-type': 'application/json' }, credentials: 'same-origin', body: JSON.stringify({ step: 'auth-options' }) })).json()
+    const response = await startAuthentication({ optionsJSON: o.options })
+    const r = await fetch('/api/passkey', { method: 'POST', headers: { 'content-type': 'application/json' }, credentials: 'same-origin', body: JSON.stringify({ step: 'auth-verify', cid: o.cid, response }) })
+    const d = await r.json().catch(() => ({}))
+    if (!r.ok) throw new Error(d.error || `${FACE} did not work.`)
+    signedIn(d)
+    try { localStorage.setItem(FACE_HERE, '1') } catch { }
+    document.querySelector('.welcome')?.classList.add('leaving')
+    setTimeout(() => start(), reduced() ? 0 : 380)
+  } catch (e) {
+    if (msg) msg.textContent = e?.name === 'NotAllowedError' ? `${FACE} didn't open your cellar. Try again, or use your PIN.` : (e?.message || `${FACE} did not work. Use your PIN.`)
+  } finally { if (btn) btn.disabled = false }
+}
+// Save Face ID for the person signed in, on this device (a passkey; Apple keeps it in iCloud Keychain, so it also works on their iPad).
+const FACE_HERE = 'mc-face', FACE_NO = 'mc-face-no'
+async function faceSetup() {
+  try {
+    const { startRegistration } = await import('@simplewebauthn/browser')
+    const o = await (await fetch('/api/passkey', { method: 'POST', headers: { 'content-type': 'application/json' }, credentials: 'same-origin', body: JSON.stringify({ step: 'reg-options' }) })).json()
+    if (!o.options) throw new Error(o.error || 'Could not start.')
+    const response = await startRegistration({ optionsJSON: o.options })
+    const label = /iPad/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1) ? 'iPad' : /iPhone/.test(navigator.userAgent) ? 'iPhone' : /Macintosh/.test(navigator.userAgent) ? 'Mac' : 'This device'
+    const r = await fetch('/api/passkey', { method: 'POST', headers: { 'content-type': 'application/json' }, credentials: 'same-origin', body: JSON.stringify({ step: 'reg-verify', response, label }) })
+    const d = await r.json().catch(() => ({}))
+    if (!r.ok) throw new Error(d.error || 'Could not save it.')
+    localStorage.setItem(FACE_HERE, '1'); faceOn = true
+    toast(`${FACE} is on ✓`); return true
+  } catch (e) {
+    // Already saved on this device (or in iCloud Keychain from your other device).
+    if (e?.name === 'InvalidStateError' || /already/i.test(e?.message || '')) { localStorage.setItem(FACE_HERE, '1'); toast(`${FACE} is already on for this device ✓`); return true }
+    if (e?.name !== 'NotAllowedError') toast(e?.message || `Could not turn on ${FACE}.`, true)
+    return false
+  }
+}
+// After signing in, offer Face ID once on a device that can use it.
+async function offerFace() {
+  await faceReady
+  if (!faceOk || DEMO || !user || localStorage.getItem(FACE_HERE) || localStorage.getItem(FACE_NO)) return
+  const r = await fetch('/api/passkey', { credentials: 'same-origin', cache: 'no-store' }).catch(() => null)
+  if (!r?.ok || stack.length) return
+  const yes = await ask(`Use ${FACE} to sign in?`, `Next time you sign in on a new phone or after locking, ${FACE} opens your cellar. Your PIN still works as a backup.`, `Turn on ${FACE}`)
+  if (yes) await faceSetup(); else localStorage.setItem(FACE_NO, '1')
 }
 
 function signedIn(d) {
@@ -955,6 +1016,21 @@ async function inviteSheet() {
   })
 }
 
+// Face ID section in Account.
+let faceCreds = null
+const faceCard = () => `<b>${FACE}</b><small>${faceCreds === null ? 'Checking…' : faceCreds.length
+    ? `On · saved on ${faceCreds.map(c => esc(c.label || 'a device')).filter((x, i, a) => a.indexOf(x) === i).join(', ')}. Your PIN still works as a backup.`
+    : `Sign in with ${FACE} instead of typing your PIN.`}</small>
+  <div class="form-acts">${faceCreds?.length
+    ? `${localStorage.getItem(FACE_HERE) ? '' : '<button type="button" class="btn ghost small" data-act="faceon">Add this device</button>'}<button type="button" class="btn ghost small" data-act="faceoff">Turn off</button>`
+    : `<button type="button" class="btn small" data-act="faceon">Turn on ${FACE}</button>`}</div>`
+async function settingsRefreshFace() {
+  const r = await fetch('/api/passkey', { credentials: 'same-origin', cache: 'no-store' }).catch(() => null)
+  faceCreds = (await r?.json().catch(() => null))?.creds || []
+  faceOn = faceOn || faceCreds.length > 0
+  const c = document.getElementById('faceCard'); if (c) c.innerHTML = faceCard()
+}
+
 // ----- settings -----
 function settingsSheet() {
   const el = openSheet(`<div class="form"><div class="t-top"><button class="icon-btn" data-close aria-label="Close">${I.close}</button><div class="serif t-title">Account</div></div>
@@ -964,7 +1040,8 @@ function settingsSheet() {
       <div class="form-acts"><label class="btn ghost small">Choose picture<input type="file" accept="image/*" id="heroPick" hidden></label>${welcomePic() ? '<button class="btn ghost small" data-act="heroclear">Use the default</button>' : ''}</div></div>
     <div class="card full hero-set"><b>AI helper</b><small>Reads wine labels, fills in details, and writes each bottle's winemaker, pairing and region notes automatically (looking up the winery online). Uses your Claude API key (from console.anthropic.com). Save it once: all your devices use it. Each bottle costs a few cents.</small>
       <div class="key-box" id="keyBox">${keyBox()}</div></div>
-    ${user?.owner && !DEMO ? `<div class="card full hero-set people"><b>People</b><small>Invite friends to make their own cellar. Each person has their own wines, tastings and PIN; they can't see yours.</small>
+    ${faceOk && !DEMO ? `<div class="card full hero-set" id="faceCard">${faceCard()}</div>` : ''}
+    ${PROFILES && user?.owner && !DEMO ? `<div class="card full hero-set people"><b>People</b><small>Invite friends to make their own cellar. Each person has their own wines, tastings and PIN; they can't see yours.</small>
       <div id="peopleList" class="people-list"></div>
       <div class="form-acts"><button type="button" class="btn small" data-act="invite">Invite someone</button></div></div>` : ''}
     <button class="btn ghost full left" data-act="missingpics">${I.camera} Bottles without a photo (${S.doc.wines.filter(w => !w.label && !w.img).length})</button>
@@ -974,7 +1051,8 @@ function settingsSheet() {
     <div class="card full tip"><b>Use it like an app</b><small>iPhone: open in Safari, tap Share, then <i>Add to Home Screen</i>. Android: Chrome menu, then <i>Install app</i>.</small></div>
     ${DEMO ? '' : `<button class="btn ghost full left" data-act="pinchange">Change PIN</button><button class="btn ghost full left danger" data-act="logout">${I.out} Lock this device</button>`}</div>`, 'form-sheet')
   wireKey(el)
-  if (user?.owner && !DEMO) drawPeople(el)
+  if (PROFILES && user?.owner && !DEMO) drawPeople(el)
+  if (faceOk && !DEMO) settingsRefreshFace()
   el.querySelector('#profile').addEventListener('change', e => { S.doc.profile = e.target.value.trim(); commit(); toast('Saved ✓') })
   el.querySelector('#heroPick').addEventListener('change', async e => {
     const f = e.target.files[0]; if (!f) return
@@ -1087,6 +1165,10 @@ document.addEventListener('click', e => {
   const te = t.closest('[data-tedit]'), td = t.closest('[data-tdel]'), wid = t.closest('.detail-sheet')?.dataset.id
   if (te && wid) return editTasting(wid, te.dataset.tedit)
   if (td && wid) { ask('Remove this tasting?', 'If the bottle came from your cellar, it goes back in.', 'Remove').then(ok => { if (ok) removeTasting(wid, td.dataset.tdel); else td.closest('.tsw')?.classList.remove('open') }); return }
+  if (act === 'face') return faceSignIn()
+  if (act === 'usepin') { showPad = true; return pinView('enter') }
+  if (act === 'faceon') return faceSetup().then(ok => { if (ok) settingsRefreshFace() })
+  if (act === 'faceoff') return ask(`Turn off ${FACE}?`, 'You will sign in with your PIN instead, on all your devices.', 'Turn off').then(async ok => { if (!ok) return; await fetch('/api/passkey', { method: 'DELETE', headers: { 'content-type': 'application/json' }, credentials: 'same-origin', body: '{}' }).catch(() => {}); localStorage.removeItem(FACE_HERE); faceOn = false; settingsRefreshFace(); toast(`${FACE} is off`) })
   if (act === 'notme' || act === 'havepin') { joinTok = ''; askName = true; history.replaceState(null, '', location.pathname); return pinView('enter') }
   if (act === 'invite') return inviteSheet()
 })
@@ -1121,6 +1203,7 @@ async function start() {
   await pull()
   render()
   refreshStale()
+  setTimeout(offerFace, 1800)
   if (!DEMO && user) migrateLabels().then(n => { if (n) render() }).then(rememberAll)
 }
 
@@ -1133,7 +1216,8 @@ scrollChrome()
   try {
     const r = await fetch('/api/auth', { credentials: 'same-origin', cache: 'no-store' })
     const d = await r.json()
-    manyProfiles = !!d.many
+    manyProfiles = !!d.many; faceOn = !!d.face
+    await faceReady
     if (joinTok) {
       const iv = await (await fetch('/api/invite?t=' + encodeURIComponent(joinTok), { cache: 'no-store' })).json().catch(() => ({}))
       joinBy = iv.by || ''
