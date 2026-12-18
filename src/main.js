@@ -86,7 +86,7 @@ function welcomeView(withPin = false) {
         <div class="pin-dots" id="pinDots">${'<i></i>'.repeat(4)}</div><div class="pin-msg" id="pinMsg">${pinMode === 'setup' ? (joinTok ? `You'll use it with your name, ${esc(joinName)}, to open your cellar.` : 'Only you need this.') : ''}</div>
         <div class="pin-pad">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<button data-pin="${n}">${n}</button>`).join('')}<span></span><button data-pin="0">0</button><button data-pin="del" aria-label="Delete">${I.back}</button></div>
         ${pinMode === 'enter' && manyProfiles && !askName ? `<button class="pin-switch" data-act="notme">Not ${esc(name || 'you')}?</button>` : ''}</div>`
-      : '<button class="btn enter" data-act="enter">Enter the cellar</button>'}
+      : '<button class="btn enter" data-act="enter">Enter my cellar</button>'}
     </div></main>`
 }
 function pinView(mode) {
