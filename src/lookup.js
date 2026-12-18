@@ -152,9 +152,9 @@ Other wines in this cellar and tasting log: ${others || 'none yet'}.${profile ? 
 const STYLE = {
   type: 'object', additionalProperties: false, required: ['title', 'grapes', 'style'],
   properties: {
-    title: { type: 'string', description: 'a short, elegant name for their style, 2 to 5 words, e.g. "Right Bank classicist"' },
-    grapes: { type: 'array', items: { type: 'string' }, description: 'their 3 favourite grapes, from what they drink most and score highest, single grape names, e.g. "Nebbiolo"' },
-    style: { type: 'array', items: { type: 'string' }, description: '3 short descriptors of the style they prefer, 1 to 3 words each, e.g. "savoury", "high acidity", "a little age"' },
+    title: { type: 'string', description: 'a short, elegant name for the style of the wines they score highest, 2 to 5 words, e.g. "Right Bank classicist"' },
+    grapes: { type: 'array', items: { type: 'string' }, description: 'their 3 favourite grapes, judged by the scores they gave (highest average score first), not by how often they drink them; single grape names, e.g. "Nebbiolo"' },
+    style: { type: 'array', items: { type: 'string' }, description: '3 short descriptors of the style of the wines they score highest, 1 to 3 words each, e.g. "savoury", "high acidity", "a little age"' },
   },
 }
 export async function aiStyle(wines, profile = '') {

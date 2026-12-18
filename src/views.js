@@ -168,11 +168,12 @@ function plainStyle(W) {
   const old = Math.round(sum(W.filter(w => OLD_WORLD.includes(w.country)), nb) / tot * 100)
   return { title: old >= 60 ? 'Old World at heart' : old <= 40 ? 'New World explorer' : 'Between both worlds' }
 }
-// Ranks things by how often you drink them, with a nudge for the ones you score well.
+// Ranks grapes, regions etc. by your scores: the average rating of your bottles of each
+// (ties go to the one you've had more often). Unscored bottles don't count.
 function favs(W, keysOf, n = 3) {
   const c = {}
-  W.forEach(w => { const wt = (w.consumed || 1) * (w.rating >= 7.5 ? 1.6 : w.rating >= 6.5 ? 1.2 : 1); keysOf(w).forEach(k => { c[k] = (c[k] || 0) + wt }) })
-  return Object.entries(c).sort((a, b) => b[1] - a[1]).slice(0, n).map(x => x[0])
+  W.filter(w => w.rating > 0).forEach(w => keysOf(w).forEach(k => { const x = c[k] || (c[k] = { s: 0, n: 0 }); x.s += w.rating; x.n++ }))
+  return Object.entries(c).sort((a, b) => b[1].s / b[1].n - a[1].s / a[1].n || b[1].n - a[1].n).slice(0, n).map(x => x[0])
 }
 const grapesOf = w => String(w.grape || '').split(/\s*[\/,&]\s*|\s+and\s+/).map(g => g.replace(/-led.*| blend$/i, '').trim())
   .filter(g => g && g.length < 24 && !/^(red|white|rosé|rose)\b|blend/i.test(g)).slice(0, 2)
