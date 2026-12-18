@@ -574,7 +574,7 @@ export function detailView(w, doc, writing = false, finding = false) {
         ${last?.aromas?.length ? `<div class="tags">${last.aromas.map(a => `<span class="tag">${esc(a)}</span>`).join('')}</div>` : ''}
       </div>
       ${k.k ? `<div class="card"><div class="card-h">Information</div><p class="p">${esc(k.k)}</p></div>` : ''}
-      ${k.t || k.p || k.s || k.c ? `<div class="card"><div class="card-h">For your palate</div>${k.t ? `<p class="p">${esc(k.t)}</p>` : ''}
+      ${k.t || k.p || k.s || k.c ? `<div class="card palate"><div class="card-h">For your palate</div>${k.t ? `<p class="p">${esc(k.t)}</p>` : ''}
         ${k.p || k.s || k.c ? `<dl class="tips">${[['Pair with', k.p], ['Serve', k.s], ['In your cellar', k.c]].filter(x => x[1]).map(([a, b]) => `<div><dt>${a}</dt><dd>${esc(b)}</dd></div>`).join('')}</dl>` : ''}</div>` : ''}
       <div class="card facts">${facts.map(([a, b]) => `<div><span>${a}</span><b>${esc(b)}</b></div>`).join('')}</div>
       ${(w.tastings || []).length ? `<div class="card"><div class="card-h">Your tastings</div>

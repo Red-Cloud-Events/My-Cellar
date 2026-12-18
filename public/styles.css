@@ -991,3 +991,14 @@ svg:has(.rg.on) .rg:not(.on) { opacity: .4 }
 .wpic .bottle-pic { max-height: 108px; max-width: 70px }
 .wpic .sb-ico { height: 80px; width: auto }
 .wcard .wbody { min-width: 0 }
+
+/* Wine page: soft sage cards for notes and palate, the winemaker on a deep green band */
+.detail .card.cream { background: #E3E6D9 }
+.detail .card.palate { background: #E3E6D9; border-top: 0; border-radius: 16px; padding: 18px 20px 8px; margin: 12px 0 }
+.detail .card.palate .tips > div { border-top-color: rgba(67, 74, 56, .16) }
+.detail .card.palate + .card { border-top: 0 }
+.detail .maker { background: var(--sage); color: var(--cream); border-top: 0; margin: 30px calc(50% - 50vw / var(--z, 1)) 0; padding: 40px calc(50vw / var(--z, 1) - 50% + 2px) 36px }
+.detail .maker .eyebrow { color: rgba(245, 245, 238, .7) }
+.detail .maker h2, .detail .maker .p { color: var(--cream) }
+.detail .maker .link-out { color: var(--cream); border-color: rgba(245, 245, 238, .6) }
+.detail .maker + .region-card { border-top: 0; margin-top: 0 }
