@@ -156,7 +156,7 @@ export function swipeToClose(sheet, close) {
   const body = document.body
   const pull = p => body.style.setProperty('--pull', p.toFixed(3))
   sheet.addEventListener('touchstart', e => {
-    if (sheet.scrollTop > 0 || e.touches.length > 1 || e.target.closest('input,textarea,select,.hscroll,.rng,.vgrid,.tsw')) return
+    if (sheet.scrollTop > 0 || e.touches.length > 1 || e.target.closest('input,textarea,select,.hscroll,.rng,.sl,.vgrid,.tsw')) return
     y0 = lastY = e.touches[0].clientY; lastT = e.timeStamp; dy = 0; vel = 0; h = sheet.offsetHeight
   }, { passive: true })
   sheet.addEventListener('touchmove', e => {

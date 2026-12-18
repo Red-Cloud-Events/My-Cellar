@@ -1,3 +1,4 @@
+import { sliderHtml } from './slider.js'
 // Screen templates. Each returns an HTML string.
 import {
   TCOL, TYPES, BODIES, OLD_WORLD, esc, flag, money, inStock, sum, avg, bodyOf, readiness, windowOf,
@@ -605,7 +606,7 @@ export function detailView(w, doc, writing = false, finding = false) {
       ${w.consumed > 0 ? `<div class="card score-card" data-score="${esc(w.id)}">
         <div class="card-h">Your score<span class="sv" id="sv"></span></div>
         <div class="score-big"><b id="scoreN">${fmtScore(w.rating)}</b><span id="scoreW">${scoreWord(w.rating)}</span></div>
-        <input type="range" class="rng" id="scoreR" min="0" max="10" step="0.5" value="${w.rating || 0}" style="--p:${(w.rating || 0) * 10}%" aria-label="Score from 0 to 10">
+        ${sliderHtml({ k: 'score', min: 0, max: 10, step: 0.5, val: w.rating || 0, label: 'Score from 0 to 10' })}
         <div class="rng-l"><span>0</span><span>5</span><span>10</span></div>
       </div>` : ''}
       <div class="card cream">

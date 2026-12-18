@@ -6,6 +6,7 @@ import { mountRegionMap } from './regionmap.js'
 import { reveal, countUp, pills, flipCapture, flipPlay, barCapture, barPlay, zoomSvg, scrollChrome, softImages, swipeToClose, reduced, photoGlide, parallax } from './motion.js'
 import { TYPES, BODIES, esc, uid, today, scoreWord, fmtScore, aromasFor, aromaGroups, huesFor, hueAt, DEPTH, NOSE_INT, DEVELOP, TANNIN_FEEL, READY, PALATE, palWord, bodyOf, inStock, readiness } from './wine.js'
 import { I } from './icons.js'
+import { sliderHtml, wireSliders } from './slider.js'
 
 const $ = s => document.querySelector(s)
 const app = $('#app')
@@ -115,6 +116,12 @@ function tonightCycle() {
   box.addEventListener('click', e => { if (swiped) { e.stopPropagation(); e.preventDefault(); swiped = false } }, true)
   auto()
 }
+
+// Feels like an app: no pinch-zoom. Safari can ignore the page's no-zoom setting, so the two-finger
+// gesture itself is stopped too. (Double-tap zoom is turned off in the CSS.)
+document.addEventListener('gesturestart', e => e.preventDefault())
+document.addEventListener('gesturechange', e => e.preventDefault())
+document.addEventListener('touchmove', e => { if (e.touches.length > 1) e.preventDefault() }, { passive: false })
 
 // Opening screen: the welcome picture, then the PIN (or one button once this device knows it).
 let pinMode = 'enter', pinFirst = ''
@@ -458,22 +465,28 @@ function editTasting(wid, id) {
     <p class="full p muted">${esc(w.producer ? w.producer + ' · ' : '')}${esc(w.name)}${w.vintage ? ' ' + esc(w.vintage) : ''}</p>
     <label class="full">Date<input type="date" name="d" value="${esc(t.d || today())}" max="${today()}"></label>
     <div class="full te-score"><div class="te-score-h"><span>Score</span><b id="teN">${sc > 0 ? fmtScore(sc) : '–'}</b><small id="teW">${sc > 0 ? scoreWord(sc) : 'No score'}</small></div>
-      <input type="range" class="rng" name="score" min="0" max="10" step="0.5" value="${sc}" style="--p:${sc * 10}%"></div>
-    <label class="full">Readiness<select name="ready"><option value="">Not set</option>${READY.map(r => `<option ${t.ready === r ? 'selected' : ''}>${esc(r)}</option>`).join('')}</select></label>
+      ${sliderHtml({ k: 'score', min: 0, max: 10, step: 0.5, val: sc, label: 'Score from 0 to 10' })}
+    <div class="full pal pal-ready"><div class="pal-h"><b>Readiness</b><em id="pw-ready">${esc(t.ready || 'Not set')}</em></div>
+      ${sliderHtml({ k: 'ready', min: 0, max: READY.length - 1, step: 1, val: Math.max(0, READY.indexOf(t.ready)), unset: !READY.includes(t.ready), stops: true, label: 'Readiness' })}
+      <div class="pal-l"><span>Too young</span><span>Past its best</span></div></div>
     <label class="full">Notes<textarea name="notes" rows="4" placeholder="What you thought">${esc(t.notes || '')}</textarea></label>
     <div class="form-acts full"><button class="btn wide">Save changes</button></div></form>`, 'form-sheet')
-  const f = el.querySelector('#tef'), r = f.score
-  r.addEventListener('input', () => { const v = +r.value; r.style.setProperty('--p', v * 10 + '%'); el.querySelector('#teN').textContent = v > 0 ? fmtScore(v) : '–'; el.querySelector('#teW').textContent = v > 0 ? scoreWord(v) : 'No score' })
+  const f = el.querySelector('#tef')
+  let score = sc, ready = READY.includes(t.ready) ? t.ready : ''
+  wireSliders(el, (k, v) => {
+    if (k === 'score') { score = v; el.querySelector('#teN').textContent = v > 0 ? fmtScore(v) : '–'; el.querySelector('#teW').textContent = v > 0 ? scoreWord(v) : 'No score' }
+    if (k === 'ready') { ready = READY[v]; el.querySelector('#pw-ready').textContent = ready }
+  })
   f.addEventListener('submit', e => {
     e.preventDefault()
     const x = W(wid), cur = findTasting(x, id); if (!cur) return closeSheet()
     // keep the id it had, so other devices recognise it as the same tasting
     const i = x.tastings.indexOf(cur)
-    x.tastings[i] = { ...cur, id, d: f.d.value || cur.d, score: +r.value, ready: f.ready.value || undefined, notes: f.notes.value.trim(), e: Date.now() }
+    x.tastings[i] = { ...cur, id, d: f.d.value || cur.d, score, ready: ready || undefined, notes: f.notes.value.trim(), e: Date.now() }
     x.tastings.sort((a, b) => String(a.d).localeCompare(String(b.d)))
     const last = x.tastings[x.tastings.length - 1]
     x.lastDrunk = last.d
-    if (last === x.tastings[i] || tid(last) === id) { if (+r.value > 0) x.rating = +r.value; if (f.notes.value.trim()) x.notes = f.notes.value.trim() }
+    if (last === x.tastings[i] || tid(last) === id) { if (score > 0) x.rating = score; if (f.notes.value.trim()) x.notes = f.notes.value.trim() }
     x.u = Date.now(); commit(); closeSheet(); refreshDetail(); render(); toast('Tasting saved ✓')
   })
 }
@@ -587,11 +600,9 @@ function autoNotes(w) {
 }
 
 function wireScore(el, w) {
-  const r = el.querySelector('#scoreR'); if (!r) return
   let t
-  r.addEventListener('input', () => {
-    const v = +r.value
-    r.style.setProperty('--p', v * 10 + '%')
+  wireSliders(el, (k, v) => {
+    if (k !== 'score') return
     el.querySelector('#scoreN').textContent = fmtScore(v)
     const sw = el.querySelector('#scoreW'), word = scoreWord(v)
     if (sw.textContent !== word) { sw.style.opacity = 0; setTimeout(() => { sw.textContent = word; sw.style.opacity = 1 }, 120) }
@@ -599,7 +610,7 @@ function wireScore(el, w) {
     clearTimeout(t)
     t = setTimeout(() => {
       const c = W(w.id) || w; c.rating = v; c.u = Date.now(); commit(); render()
-      el.querySelector('#sv').textContent = 'Saved ✓'
+      const sv = el.querySelector('#sv'); if (sv) sv.textContent = 'Saved ✓'
     }, 400)
   })
 }
@@ -637,25 +648,27 @@ function tastingSession(id) {
       <p class="hint">Swirl, then take short sniffs. Fruit comes first; oak and age sit underneath.</p>` : ''}
     ${st.step === 3 ? `${pals.map(k => `<div class="pal">
       <div class="pal-h"><b>${PALATE[k].name}</b><em id="pw-${k}">${palWord(k, st[k])}</em></div>
-      <input type="range" class="rng gold" min="0" max="100" value="${st[k]}" data-pal="${k}" style="--p:${st[k]}%" aria-label="${PALATE[k].name}">
+      ${sliderHtml({ k, val: st[k], label: PALATE[k].name })}
       <div class="pal-l"><span>${PALATE[k].ends[0]}</span><span>${PALATE[k].ends[1]}</span></div></div>`).join('')}
       ${red ? opts('feel', TANNIN_FEEL, 'Tannin texture') : ''}
       <p class="hint">Take a generous sip and let it coat your mouth. Acidity makes you salivate; tannin dries the gums.</p>` : ''}
     ${st.step === 4 ? `<div class="kicker gold center">Your score</div>
       <div class="score-big center"><b id="tsN">${fmtScore(st.score)}</b><span id="tsW">${scoreWord(st.score)}</span></div>
-      <input type="range" class="rng" id="tsR" min="0" max="10" step="0.5" value="${st.score}" style="--p:${st.score * 10}%" aria-label="Score from 0 to 10">
+      ${sliderHtml({ k: 'score', min: 0, max: 10, step: 0.5, val: st.score, label: 'Score from 0 to 10' })}
       <div class="rng-l"><span>0</span><span>5</span><span>10</span></div>
-      ${opts('ready', READY, 'Readiness')}
+      <div class="pal pal-ready"><div class="pal-h"><b>Readiness</b><em id="pw-ready">${esc(st.ready || 'Not set')}</em></div>
+      ${sliderHtml({ k: 'ready', min: 0, max: READY.length - 1, step: 1, val: Math.max(0, READY.indexOf(st.ready)), unset: !st.ready, stops: true, label: 'Readiness' })}
+      <div class="pal-l"><span>Too young</span><span>Past its best</span></div></div>
       <div class="kicker gold" style="margin-top:22px">Personal impressions</div>
-      <textarea id="tsNotes" class="cream-in" rows="4" placeholder="Balance, length, what it reminded you of…">${esc(st.notes)}</textarea>
+      <textarea id="tsNotes" class="cream-in" rows="3" placeholder="Balance, length, what it reminded you of…">${esc(st.notes)}</textarea>
       <label class="date-l">Date opened<input type="date" id="tsD" value="${st.d}" max="${today()}"></label>
-      ${inStock(w) ? `${opts('from', ['My cellar', 'Somewhere else'], 'Where was this bottle?')}<p class="hint">From my cellar: ${w.qty > 1 ? `${w.qty - 1} bottle${w.qty > 2 ? 's' : ''} will stay in your cellar.` : 'it was your last one.'} Somewhere else: your cellar stays the same.</p></p>` : ''}` : ''}
+      ${inStock(w) ? `${opts('from', ['My cellar', 'Elsewhere'], 'Where was this bottle?')}<p class="hint">From my cellar: ${w.qty > 1 ? `${w.qty - 1} bottle${w.qty > 2 ? 's' : ''} will stay in your cellar.` : 'it was your last one.'} Elsewhere: your cellar stays the same.</p>` : ''}` : ''}
     <div class="t-nav">${st.step > 1 ? '<button class="btn ghost" data-tstep="-1">Back</button>' : '<span></span>'}
       ${st.step < 4 ? `<button class="link" data-tstep="4">Skip to score</button><button class="btn" data-tstep="1">Next</button>` : '<button class="btn" data-tsave>Save tasting</button>'}</div>
   </div>`
   const el = openSheet(html(), 'taste-sheet')
   const redraw = (dir = 0, oldHue) => {
-    const si = el.querySelector('.sheet-in'); si.innerHTML = html(); el.scrollTop = 0
+    const si = el.querySelector('.sheet-in'); si.innerHTML = html(); el.scrollTop = 0; wireSliders(si, slid)
     const body = si.querySelector('.taste') || si.firstElementChild
     if (dir && body) { body.querySelectorAll(':scope > :not(.t-top):not(.prog)').forEach(x => x.classList.add(dir > 0 ? 'taste-step-in' : 'taste-step-back')) }
     const hue = si.querySelector('.hue'); if (hue && oldHue) { const nh = hue.style.getPropertyValue('--h'); hue.style.setProperty('--h', oldHue); requestAnimationFrame(() => requestAnimationFrame(() => hue.style.setProperty('--h', nh))) }
@@ -681,7 +694,7 @@ function tastingSession(id) {
       const x = W(id) || w
       st.notes = el.querySelector('#tsNotes').value.trim()
       st.d = el.querySelector('#tsD').value || today()
-      if (inStock(x) && st.from !== 'Somewhere else') x.qty -= 1
+      if (inStock(x) && st.from !== 'Elsewhere') x.qty -= 1
       x.consumed = (x.consumed || 0) + 1
       if (!x.lastDrunk || st.d >= x.lastDrunk) x.lastDrunk = st.d
       x.openedAt = Date.now()
@@ -697,11 +710,14 @@ function tastingSession(id) {
       toast(st.score > 0 ? `Saved: ${fmtScore(st.score)} · ${scoreWord(st.score)}` : 'Tasting saved ✓')
     }
   })
-  el.addEventListener('input', e => {
-    const t = e.target
-    if (t.dataset.pal) { const k = t.dataset.pal; st[k] = +t.value; t.style.setProperty('--p', t.value + '%'); const wd = el.querySelector('#pw-' + k), nw = palWord(k, st[k]); if (wd.textContent !== nw) { wd.textContent = nw; wd.classList.remove('tick'); void wd.offsetWidth; wd.classList.add('tick') } }
-    if (t.id === 'tsR') { st.score = +t.value; t.style.setProperty('--p', st.score * 10 + '%'); el.querySelector('#tsN').textContent = fmtScore(st.score); el.querySelector('#tsW').textContent = scoreWord(st.score) }
-  })
+  const slid = (k, v) => {
+    if (k === 'score') { st.score = v; el.querySelector('#tsN').textContent = fmtScore(v); el.querySelector('#tsW').textContent = scoreWord(v); return }
+    const nw = k === 'ready' ? READY[v] : palWord(k, v)
+    st[k] = k === 'ready' ? READY[v] : v
+    const wd = el.querySelector('#pw-' + k)
+    if (wd && wd.textContent !== nw) { wd.textContent = nw; wd.classList.remove('tick'); void wd.offsetWidth; wd.classList.add('tick') }
+  }
+  wireSliders(el, slid)
   el.addEventListener('submit', e => {
     if (e.target.id !== 'aroAdd') return
     e.preventDefault()

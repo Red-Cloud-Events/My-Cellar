@@ -1171,3 +1171,36 @@ body.pulling .screen, body.pulling .sheet.under { transition: none }
 .tn-dots { display: flex; gap: 6px; margin-top: 4px; pointer-events: none } .tn-dots i { width: 5px; height: 5px; border-radius: 50%; background: rgba(245, 245, 238, .35); transition: background 500ms } .tn-dots i.on { background: var(--cream) }
 .welcome.cover.leaving .tonight { opacity: 0; transition: opacity 380ms var(--ease-exit) }
 @media (min-width: 700px) { .tn-t { font-size: 24px } .tn small { font-size: 15px } .tonight { bottom: calc(48px + var(--safe-b)) } }
+
+/* ---------- One slider everywhere (tasting, score, readiness): green, slim, smooth ---------- */
+.sl { position: relative; height: 30px; --pad: 11px; touch-action: pan-y; cursor: pointer; outline: none; -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none }
+.sl-track { position: absolute; left: var(--pad); right: var(--pad); top: 50%; height: 2px; margin-top: -1px; border-radius: 2px; background: rgba(22, 22, 21, .13) }
+.sl-fill { position: absolute; left: 0; top: 0; bottom: 0; width: calc(var(--f) * 100%); border-radius: 2px; background: var(--sage); transition: width 280ms var(--ease-silk) }
+.sl-thumb { position: absolute; top: 50%; left: calc(var(--pad) + (100% - 2 * var(--pad)) * var(--f)); width: 20px; height: 20px; margin: -10px 0 0 -10px; border-radius: 50%; background: var(--sage); border: 2.5px solid var(--cream); box-shadow: 0 1px 2px rgba(0, 0, 0, .16), 0 4px 12px rgba(40, 48, 30, .16); transition: left 280ms var(--ease-silk), transform 220ms var(--ease-silk), background-color 220ms var(--ease-silk); will-change: left }
+.sl.drag .sl-fill { transition: none }
+.sl.drag .sl-thumb { transition: transform 220ms var(--ease-silk); transform: scale(1.18) }
+.sl:focus-visible .sl-thumb { outline: 2px solid var(--sage); outline-offset: 3px }
+.sl.unset .sl-fill { width: 0 }
+.sl.unset .sl-thumb { background: var(--cream); border: 1.5px solid rgba(67, 74, 56, .55); box-shadow: none }
+.sl.stops s { position: absolute; top: 50%; left: calc(var(--x) * 100%); width: 5px; height: 5px; margin: -2.5px 0 0 -2.5px; border-radius: 50%; background: #c9cbbd }
+.score-big b { color: var(--sage) }
+
+/* Tasting: palate and conclusion fit on one screen */
+.taste .t-wine { margin-bottom: 4px }
+.taste .pal { margin: 8px 0 10px }
+.taste .pal-h { margin-bottom: 0 }
+.taste .pal-h b { font-size: 10.5px; letter-spacing: .12em }
+.taste .pal-h em { font-size: 17px }
+.taste .pal .pal-l { margin-top: -3px; font: 400 9.5px var(--mono); letter-spacing: .1em; color: var(--mute) }
+.taste .hint { font-size: 14px; margin: 14px 0 6px }
+.taste .score-big { margin: 0 0 2px }
+.taste .score-big b { font-size: 52px }
+.taste .rng-l { margin: -3px 11px 0; font-size: 10px }
+.taste .pal-ready { margin-top: 16px }
+.taste .opt-h { margin: 16px 0 8px }
+.taste .cream-in { font-size: 16px !important; padding: 12px !important }
+.te-score .sl { margin-top: 4px }
+.form .pal-ready .pal-h b { font: 600 11px var(--sans); letter-spacing: .1em; text-transform: uppercase }
+
+/* Feels like an app: no pinch or double-tap zoom anywhere (scrolling still works) */
+html { touch-action: pan-x pan-y; -webkit-text-size-adjust: 100%; text-size-adjust: 100% }
