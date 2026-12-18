@@ -1,5 +1,5 @@
 import { S, DEMO, tid, onChange, loadLocal, adoptLocal, migrateLabels, keepPhoto, labelUrl, labelBust, clearLocal, pull, commit, setOwner, uploadLabel, deleteLabel, shrinkImage } from './store.js'
-import { usualPrice, nextView, nextBody, nextOrder, cellarView, tastedView, detailView, homeView, avatar, AVATARS, topRegions, VINT_YEARS, vintageChart, homeMap, regionPoints, regionPanel, regionChips, FKEYS, fval, scene, photoLinks, pic } from './views.js'
+import { nextView, nextBody, nextOrder, cellarView, tastedView, detailView, homeView, avatar, AVATARS, topRegions, VINT_YEARS, vintageChart, homeMap, regionPoints, regionPanel, regionChips, FKEYS, fval, scene, photoLinks, pic } from './views.js'
 import { importHandover } from './importer.js'
 import { aiFill, aiKey, AI_KEY, aiDeepen, aiStyle, aiVintages, aiPhoto, testKey } from './lookup.js'
 import { mountRegionMap } from './regionmap.js'
@@ -316,10 +316,10 @@ function autoVintages() {
 let styleBusy = false
 function autoStyle() {
   const W = S.doc.wines.filter(w => w.consumed > 0), me = S.doc.me || {}
-  const n = W.reduce((a, w) => a + (w.consumed || 0), 0), sig = 'v3|' + n + '|' + (S.doc.profile || '')
+  const n = W.reduce((a, w) => a + (w.consumed || 0), 0), sig = 'v5|' + n + '|' + (S.doc.profile || '')
   if (!aiKey() || styleBusy || !W.length || me.styleSig === sig) return
   styleBusy = true; ui.styling = true; if (!stack.length) { const y = window.scrollY; render(); window.scrollTo(0, y) }
-  aiStyle(W, S.doc.profile || '', usualPrice(W, S.doc.currency))
+  aiStyle(W, S.doc.profile || '')
     .then(st => { S.doc.me = { ...(S.doc.me || {}), style: st, styleSig: sig }; S.doc.u = Date.now(); commit() })
     .catch(e => { console.warn('style', e.message); S.doc.me = { ...(S.doc.me || {}), styleSig: sig } })
     .finally(() => { styleBusy = false; ui.styling = false; if (ui.tab === 'home' && !stack.length) { const y = window.scrollY; render(); window.scrollTo(0, y) } })

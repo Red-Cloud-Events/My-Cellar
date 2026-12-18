@@ -148,22 +148,24 @@ Other wines in this cellar and tasting log: ${others || 'none yet'}.${profile ? 
 }
 
 // ---------- "Your wine style" on Home ----------
-// A short note to show a sommelier, a wine waiter or someone at the LCBO: what they drink and what to bring them.
+// Your wine style on Home: a name, your favourite grapes and the style you like (short phrases).
 const STYLE = {
-  type: 'object', additionalProperties: false, required: ['title', 'note'],
+  type: 'object', additionalProperties: false, required: ['title', 'grapes', 'style'],
   properties: {
     title: { type: 'string', description: 'a short, elegant name for their style, 2 to 5 words, e.g. "Right Bank classicist"' },
-    note: { type: 'string', description: 'two short sentences, 25 to 40 words in all, written like a sommelier\'s tasting-room note with no "I" or "you": first the style they love, naming the grapes or regions they return to; then what to bring them next (one or two specific appellations or styles) and their usual price. Example: "Savoury, high-acid reds with a little age: Nebbiolo, Northern Rhône and Chianti Classico. Next, a village Burgundy or a Morgon, usually C$20 to 35."' },
+    grapes: { type: 'array', items: { type: 'string' }, description: 'their 3 favourite grapes, from what they drink most and score highest, single grape names, e.g. "Nebbiolo"' },
+    style: { type: 'array', items: { type: 'string' }, description: '3 short descriptors of the style they prefer, 1 to 3 words each, e.g. "savoury", "high acidity", "a little age"' },
   },
 }
-export async function aiStyle(wines, profile = '', price = '') {
+export async function aiStyle(wines, profile = '') {
   const list = wines.map(w => [w.producer, w.name, w.vintage, w.type, w.grape, w.region, w.country].filter(Boolean).join(' / ') + ` x${w.consumed || 1}` + (w.rating > 0 ? `, scored ${w.rating}/10` : '')).join('\n')
   const d = await ask({
-    system: 'You write a wine drinker\'s style as a short note they can hand to a sommelier, a wine waiter or a shop assistant. Elegant, precise and understated, like a good sommelier. Plain text, no markdown, no lists.',
-    content: [{ type: 'text', text: `Wines they have drunk:\n${list}${profile ? '\nIn their own words: ' + profile : ''}${price ? '\nUsual price per bottle: ' + price : ''}` }],
+    system: 'You sum up a wine drinker\'s style for their cellar app, precise and understated, like a good sommelier. Plain text, no markdown.',
+    content: [{ type: 'text', text: `Wines they have drunk:\n${list}${profile ? '\nIn their own words: ' + profile : ''}` }],
     schema: STYLE,
   })
-  return { v: 3, title: clean(d.title), note: clean(d.note) }
+  const L = a => (Array.isArray(a) ? a : []).map(clean).filter(Boolean).slice(0, 3)
+  return { v: 5, title: clean(d.title), grapes: L(d.grapes), style: L(d.style) }
 }
 
 // ---------- Vintage chart ----------

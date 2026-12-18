@@ -1240,3 +1240,11 @@ html { touch-action: pan-x pan-y; -webkit-text-size-adjust: 100%; text-size-adju
 .pic-box, .me .now .now-pic, .sb-pic, .rthumb.pic-box, .wpic, .dn-pic, .lthumb.pic-box { background: transparent !important; box-shadow: none !important }
 .pic-box { overflow: hidden }
 .style-card .st-note { font: italic 400 17px/1.5 var(--text); color: var(--ink); margin: 0; max-width: 560px }
+.st-ref > div { grid-template-columns: 118px 1fr }
+.st-top { all: unset; cursor: pointer; display: inline-flex; align-items: baseline; gap: 10px; font: 400 16px/1.35 var(--serif); color: var(--ink) }
+.st-top b { font: 400 18px var(--serif); color: var(--accent) }
+.st-ref > div { display: block; padding: 11px 0 12px }
+.st-ref dt { margin-bottom: 5px }
+.st-ref dd { font-size: 18px; line-height: 1.35 }
+.st-ref dd span { white-space: nowrap }
+.st-top { font-size: 18px }

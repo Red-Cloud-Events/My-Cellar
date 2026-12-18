@@ -168,40 +168,31 @@ function plainStyle(W) {
   const old = Math.round(sum(W.filter(w => OLD_WORLD.includes(w.country)), nb) / tot * 100)
   return { title: old >= 60 ? 'Old World at heart' : old <= 40 ? 'New World explorer' : 'Between both worlds' }
 }
-// Grapes and regions you come back to most, worked out from your bottles (used until the AI has written your style).
-function lovesOf(W) {
+// Ranks things by how often you drink them, with a nudge for the ones you score well.
+function favs(W, keysOf, n = 3) {
   const c = {}
-  W.forEach(w => {
-    const n = (w.consumed || 1) * (w.rating >= 7 ? 1.5 : 1)
-    String(w.grape || '').split(/\s*[\/,&]\s*|\s+and\s+/).map(g => g.replace(/-led.*| blend$/i, '').trim()).filter(g => g && g.length < 24).slice(0, 2).forEach(g => { c[g] = (c[g] || 0) + n })
-    const r = regionOnly(w); if (r) c[r] = (c[r] || 0) + n * .9
-  })
-  return Object.entries(c).sort((a, b) => b[1] - a[1]).slice(0, 4).map(x => x[0])
+  W.forEach(w => { const wt = (w.consumed || 1) * (w.rating >= 7.5 ? 1.6 : w.rating >= 6.5 ? 1.2 : 1); keysOf(w).forEach(k => { c[k] = (c[k] || 0) + wt }) })
+  return Object.entries(c).sort((a, b) => b[1] - a[1]).slice(0, n).map(x => x[0])
 }
-// What you usually spend on a bottle: the middle half of your prices, rounded to 5.
-export function usualPrice(W, cur) {
-  const p = W.map(w => +w.price).filter(x => x > 0 && x < 400).sort((a, b) => a - b)
-  if (p.length < 3) return ''
-  const r5 = x => Math.max(5, Math.round(x / 5) * 5), lo = r5(p[Math.floor(p.length * .25)]), hi = r5(p[Math.floor(p.length * .75)])
-  return lo === hi ? `around ${money(lo, cur)}` : `${money(lo, cur)} to ${hi}`
-}
+const grapesOf = w => String(w.grape || '').split(/\s*[\/,&]\s*|\s+and\s+/).map(g => g.replace(/-led.*| blend$/i, '').trim())
+  .filter(g => g && g.length < 24 && !/^(red|white|rosé|rose)\b|blend/i.test(g)).slice(0, 2)
 function styleCard(doc, W, ui) {
-  const old = doc.me?.style || {}
-  let title = old.title || plainStyle(W).title, note = old.v === 3 ? old.note : ''
-  if (!note) {
-    // Until the AI has written it: a plain version from your own bottles.
-    const top = k => { const c = {}; W.forEach(w => { if (w[k]) c[w[k]] = (c[w[k]] || 0) + (w.consumed || 1) }); return Object.entries(c).sort((a, b) => b[1] - a[1])[0]?.[0] }
-    const t = top('type'), price = usualPrice(W, doc.currency), cnt = {}, rc = {}
-    W.forEach(w => {
-      String(w.grape || '').split(/\s*[\/,&]\s*|\s+and\s+/).map(g => g.replace(/-led.*| blend$/i, '').trim()).filter(g => g && g.length < 24 && !/^(red|white|rosé|rose)\b|blend/i.test(g)).slice(0, 2).forEach(g => { cnt[g] = (cnt[g] || 0) + (w.consumed || 1) })
-      const r = regionOnly(w); if (r) rc[r] = (rc[r] || 0) + (w.consumed || 1)
-    })
-    const g = Object.entries(cnt).sort((a, b) => b[1] - a[1]).slice(0, 3).map(x => x[0]), reg = Object.entries(rc).sort((a, b) => b[1] - a[1])[0]?.[0]
-    const list = g.length > 1 ? `${g.slice(0, -1).join(', ')} and ${g.at(-1)}` : g[0]
-    note = [`${t ? `Mostly ${t.toLowerCase()}` : 'A mix of styles'}${list ? `: ${list}` : ''}${reg ? `, most often from ${reg}` : ''}.`, price ? `Usually ${price} a bottle.` : ''].filter(Boolean).join(' ')
-  }
-  return `<div class="style-card"><span class="eyebrow">Your wine style</span><h3 class="serif">${esc(title)}</h3>
-    <p class="st-note">${esc(note)}</p>${ui.styling ? '<small class="writing">Updating…</small>' : ''}</div>`
+  const st = doc.me?.style || {}, ai = st.v === 5
+  const grapes = ai && st.grapes?.length ? st.grapes : favs(W, grapesOf)
+  const regions = favs(W, w => { const r = regionOnly(w) || w.country; return r ? [r] : [] })
+  const bodyW = { Light: 'Light', Medium: 'Medium-bodied', Full: 'Full-bodied' }
+  const t = favs(W, w => w.type ? [w.type] : [], 1)[0], b = favs(W, w => [bodyOf(w)], 1)[0]
+  const style = ai && st.style?.length ? st.style : [t ? `${bodyW[b] || ''} ${t.toLowerCase()}s`.trim() : ''].filter(Boolean)
+  const top = [...W].filter(w => w.rating > 0).sort((a, b) => b.rating - a.rating || (b.lastDrunk || '').localeCompare(a.lastDrunk || ''))[0]
+  const rows = [
+    ['Favourite grapes', grapes.map(x => `<span>${esc(x)}</span>`).join('<i>·</i>')],
+    ['Favourite regions', regions.map(x => `<span>${esc(x)}</span>`).join('<i>·</i>')],
+    ['Style', style.map(x => `<span>${esc(x)}</span>`).join('<i>·</i>')],
+    ['Top bottle', top ? `<button class="st-top" data-open="${esc(top.id)}">${esc([top.producer, top.name].filter((x, i, a) => x && !(i && a[0] && x.toLowerCase().includes(a[0].toLowerCase()))).join(' '))}${top.vintage ? ` ${esc(top.vintage)}` : ''}<b>${fmtScore(top.rating)}</b></button>` : ''],
+  ].filter(r => r[1])
+  return `<div class="style-card"><span class="eyebrow">Your wine style</span><h3 class="serif">${esc(st.title || plainStyle(W).title)}</h3>
+    <dl class="st-ref">${rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>
+    ${ui.styling ? '<small class="writing">Updating…</small>' : ''}</div>`
 }
 function meBlock(doc, W, ui) {
   const me = doc.me || {}
