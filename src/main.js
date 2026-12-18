@@ -54,24 +54,28 @@ onChange(() => {
 const HERO_KEY = 'mc-hero'
 function welcomePic() { try { return localStorage.getItem(HERO_KEY) || window.MC_SEED?.hero || window.MC_HERO_URL || '' } catch { return '' } }
 
-// Name shown until the person sets their own in Profile.
-const DEFAULT_NAME = 'Nick'
+// The profile this device last opened (so the PIN pad knows whose PIN it is).
+const WHO = 'mc-who'
+const knownWho = () => { try { return JSON.parse(localStorage.getItem(WHO) || 'null') } catch { return null } }
+let manyProfiles = false, askName = false, joinTok = '', joinBy = '', joinName = ''
 
 // Opening screen: the welcome picture, then the PIN (or one button once this device knows it).
 let pinMode = 'enter', pinFirst = ''
 function welcomeView(withPin = false) {
   const hero = welcomePic()
-  const name = (S.doc.me?.name || '').trim() || DEFAULT_NAME
-  const title = { enter: 'Enter your PIN', setup: 'Choose a 4-digit PIN', confirm: 'Type it once more' }[pinMode]
+  const who = knownWho()
+  const name = joinTok ? '' : (who?.name || S.doc.me?.name || '').trim()
+  const title = { enter: askName ? 'Your name and PIN' : 'Enter your PIN', setup: 'Choose a 4-digit PIN', confirm: 'Type it once more' }[pinMode]
   app.innerHTML = `<main class="auth welcome cover${withPin ? ' has-pin' : ''}">
     ${hero ? `<img class="cover-pic" src="${esc(hero)}" alt="">` : scene()}
     <div class="cover-in">
-      <span class="cover-hi">Welcome back${name ? `, <b>${esc(name)}</b>` : ''}</span>
+      <span class="cover-hi">${joinTok ? `<b>${esc(joinBy)}</b> invited you` : `Welcome back${name ? `, <b>${esc(name)}</b>` : ''}`}</span>
       <div class="lockup one"><b>Decant</b></div>
       <p class="cover-blurb">Every bottle you own, the moment to open it,<br>and why you loved it.</p>
-      ${withPin ? `<div class="pin" id="pin"><div class="pin-t">${title}</div>
-        <div class="pin-dots" id="pinDots">${'<i></i>'.repeat(4)}</div><div class="pin-msg" id="pinMsg">${pinMode === 'setup' ? 'Only Nick and the people he trusts need this.' : ''}</div>
-        <div class="pin-pad">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<button data-pin="${n}">${n}</button>`).join('')}<span></span><button data-pin="0">0</button><button data-pin="del" aria-label="Delete">${I.back}</button></div></div>`
+      ${withPin ? `<div class="pin" id="pin"><div class="pin-t">${title}</div>${pinMode === 'enter' && askName ? '<input class="pin-name" id="pinName" placeholder="Your name" autocomplete="username" autocapitalize="words" spellcheck="false">' : ''}
+        <div class="pin-dots" id="pinDots">${'<i></i>'.repeat(4)}</div><div class="pin-msg" id="pinMsg">${pinMode === 'setup' ? (joinTok ? `You'll use it with your name, ${esc(joinName)}, to open your cellar.` : 'Only you need this.') : ''}</div>
+        <div class="pin-pad">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<button data-pin="${n}">${n}</button>`).join('')}<span></span><button data-pin="0">0</button><button data-pin="del" aria-label="Delete">${I.back}</button></div>
+        ${pinMode === 'enter' && manyProfiles && !askName ? `<button class="pin-switch" data-act="notme">Not ${esc(name || 'you')}?</button>` : ''}</div>`
       : '<button class="btn enter" data-act="enter">Enter the cellar</button>'}
     </div></main>`
 }
@@ -91,20 +95,53 @@ async function pinKey(k) {
   if (pinMode === 'confirm' && pin !== pinFirst) { pinMode = 'setup'; pinBuf = ''; welcomeView(true); document.getElementById('pinMsg').textContent = 'Those did not match. Choose again.'; return }
   pinBusy = true; msg.textContent = ''
   try {
-    const r = await fetch('/api/auth', { method: 'POST', headers: { 'content-type': 'application/json' }, credentials: 'same-origin', body: JSON.stringify({ pin }) })
+    const who = knownWho(), nm = document.getElementById('pinName')?.value.trim() || ''
+    if (pinMode === 'enter' && askName && !nm) { pinBuf = ''; dots.querySelectorAll('i').forEach(x => x.classList.remove('on')); msg.textContent = 'Add your name first.'; document.getElementById('pinName')?.focus(); return }
+    const body = joinTok ? { join: joinTok, name: joinName, pin } : askName ? { name: nm, pin } : who?.uid ? { uid: who.uid, pin } : { pin }
+    const r = await fetch('/api/auth', { method: 'POST', headers: { 'content-type': 'application/json' }, credentials: 'same-origin', body: JSON.stringify(body) })
     const d = await r.json().catch(() => ({}))
     if (!r.ok) {
       pinBuf = ''; dots.classList.add('shake'); setTimeout(() => { dots.classList.remove('shake'); dots.querySelectorAll('i').forEach(x => x.classList.remove('on')) }, 450)
-      msg.textContent = d.error === 'Wrong PIN' ? `Wrong PIN${d.left ? ` · ${d.left} ${d.left === 1 ? 'try' : 'tries'} left` : ''}` : (d.error || 'Could not check the PIN.')
+      msg.textContent = /Wrong PIN|not right/.test(d.error || '') ? `${d.error}${d.left ? ` · ${d.left} ${d.left === 1 ? 'try' : 'tries'} left` : ''}` : (d.error || 'Could not check the PIN.')
+      if (joinTok && r.status !== 401 && r.status !== 429) { pinMode = 'setup'; pinFirst = ''; joinView(r.status === 410); const m = document.getElementById('joinMsg'); if (m) m.textContent = d.error || '' }
       return
     }
-    user = { id: 'nick' }
+    signedIn(d)
+    if (joinTok) { joinTok = ''; history.replaceState(null, '', location.pathname) }
     document.querySelector('.welcome')?.classList.add('leaving')
     setTimeout(() => start(), reduced() ? 0 : 380)
   } catch { msg.textContent = 'No connection. Try again.'; pinBuf = '' }
   finally { pinBusy = false }
 }
 
+function signedIn(d) {
+  const id = d.uid || 'nick'
+  user = { id, name: d.name || 'Nick', owner: d.owner != null ? !!d.owner : id === 'nick' }
+  ui.owner = user.owner
+  try { localStorage.setItem(WHO, JSON.stringify({ uid: user.id, name: user.name })) } catch { }
+}
+
+// The page an invite link opens: who invited you, your name, then your own PIN.
+function joinView(expired = false) {
+  const hero = welcomePic()
+  app.innerHTML = `<main class="auth welcome cover has-pin join">
+    ${hero ? `<img class="cover-pic" src="${esc(hero)}" alt="">` : scene()}
+    <div class="cover-in">
+      <span class="cover-hi">${expired ? 'This invite has ended' : `<b>${esc(joinBy)}</b> invited you`}</span>
+      <div class="lockup one"><b>Decant</b></div>
+      ${expired ? `<p class="cover-blurb show">Invite links work once, for 14 days. Ask for a new one.</p>
+        <button class="btn enter" data-act="havepin">I already have a profile</button>`
+      : `<p class="cover-blurb show">Your own private cellar: every bottle you own, the moment to open it, and why you loved it.</p>
+        <form class="join-form" id="joinF"><label>What should we call you?<input id="joinName" value="${esc(joinName)}" placeholder="Your first name" autocomplete="given-name" autocapitalize="words" maxlength="30" required></label>
+        <div class="pin-msg" id="joinMsg"></div><button class="btn enter">Continue</button></form>`}
+    </div></main>`
+  app.querySelector('#joinF')?.addEventListener('submit', e => {
+    e.preventDefault()
+    joinName = app.querySelector('#joinName').value.replace(/\s+/g, ' ').trim()
+    if (!joinName) return
+    pinView('setup')
+  })
+}
 
 // ---------- app shell ----------
 const TABS = [['home', 'Home', I.clock], ['cellar', 'Cellar', I.box], ['tasted', 'Tasted', I.star]]
@@ -758,13 +795,18 @@ function menuSheet() {
 
 // ----- shared AI key -----
 function shareKey(v) { if (!DEMO) fetch('/api/key', { method: 'PUT', headers: { 'content-type': 'application/json' }, credentials: 'same-origin', body: JSON.stringify({ key: v }) }).catch(() => {}) }
+// Set when the key on this device is one the owner shares, not the person's own.
+const AI_SHARED = 'mc-ai-shared'
+const keyShared = () => !!localStorage.getItem(AI_SHARED)
 async function syncKey() {
   if (DEMO) return
   try {
     const r = await fetch('/api/key', { credentials: 'same-origin', cache: 'no-store' }); if (!r.ok) return
-    const { key } = await r.json()
+    const { key, shared } = await r.json()
+    if (shared) localStorage.setItem(AI_SHARED, '1')
     if (key && key !== aiKey()) localStorage.setItem(AI_KEY, key)
-    else if (!key && aiKey()) shareKey(aiKey())
+    else if (!key && aiKey()) { if (keyShared()) localStorage.removeItem(AI_KEY); else shareKey(aiKey()) }
+    if (!shared) localStorage.removeItem(AI_SHARED)
   } catch { }
 }
 function pinChangeSheet() {
@@ -783,7 +825,9 @@ function pinChangeSheet() {
 }
 
 // The key panel: says plainly whether a key is saved, and checks it works.
-const keyBox = (state = '') => aiKey()
+const keyBox = (state = '') => aiKey() && keyShared()
+  ? `<div class="key-on"><span class="key-dot ${state}"></span><span><b>Shared with you</b><small>The person who invited you shares their AI helper with you.</small></span></div>`
+  : aiKey()
   ? `<div class="key-on"><span class="key-dot ${state}"></span><span><b>${{ bad: 'Key not accepted', denied: 'Key not allowed', offline: 'Saved · could not check (offline)', checking: 'Checking the key…' }[state] || 'Key saved'}</b><small>${state === 'bad' || state === 'denied' ? 'Make a new key in the Claude Console and save it here.' : DEMO ? 'On this device.' : 'Shared with all your devices. Ends in …' + esc(aiKey().slice(-4))}</small></span></div>
      <div class="form-acts"><button type="button" class="btn ghost small" id="aiTest">Check it works</button><button type="button" class="btn ghost small" id="aiDel">Remove key</button></div>`
   : `<div class="find-row"><input id="aiKey" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Paste your key (sk-ant-…)"></div>
@@ -804,22 +848,66 @@ function wireKey(el) {
   })
 }
 
+// ----- people and invites (owner only) -----
+async function drawPeople(el) {
+  const box = el.querySelector('#peopleList'); if (!box) return
+  const r = await fetch('/api/invite', { credentials: 'same-origin', cache: 'no-store' }).catch(() => null)
+  const { people = [] } = await r?.json().catch(() => ({})) || {}
+  box.innerHTML = people.length ? people.map(p => `<div class="person"><span class="person-i">${esc(p.name.slice(0, 1).toUpperCase())}</span>
+      <span class="person-n"><b>${esc(p.name)}</b><small>Joined ${new Date(p.created).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}</small></span>
+      <label class="person-ai"><input type="checkbox" data-pai="${esc(p.uid)}" ${p.ai ? 'checked' : ''}><span>Share AI</span></label>
+      <button type="button" class="icon-btn small" data-prm="${esc(p.uid)}" data-pname="${esc(p.name)}" aria-label="Remove ${esc(p.name)}">${I.close}</button></div>`).join('')
+    : '<p class="small muted">No one yet.</p>'
+  box.querySelectorAll('[data-pai]').forEach(c => c.addEventListener('change', async () => {
+    const res = await fetch('/api/invite', { method: 'PATCH', headers: { 'content-type': 'application/json' }, credentials: 'same-origin', body: JSON.stringify({ uid: c.dataset.pai, ai: c.checked }) }).catch(() => null)
+    if (!res?.ok) { c.checked = !c.checked; return toast('Could not change that.', true) }
+    toast(c.checked ? 'Your AI helper is shared ✓ · their phone holds your key' : 'Stopped sharing ✓')
+  }))
+  box.querySelectorAll('[data-prm]').forEach(b => b.addEventListener('click', async () => {
+    if (!(await ask(`Remove ${b.dataset.pname}?`, 'Their profile, wines, tastings and photos are deleted for good.', 'Remove'))) return
+    const res = await fetch('/api/invite', { method: 'DELETE', headers: { 'content-type': 'application/json' }, credentials: 'same-origin', body: JSON.stringify({ uid: b.dataset.prm }) }).catch(() => null)
+    if (!res?.ok) return toast('Could not remove them.', true)
+    drawPeople(el); toast('Removed')
+  }))
+}
+async function inviteSheet() {
+  const r = await fetch('/api/invite', { method: 'POST', credentials: 'same-origin' }).catch(() => null)
+  const d = await r?.json().catch(() => null)
+  if (!r?.ok || !d?.token) return toast(d?.error || 'Could not make an invite. Check your internet.', true)
+  const url = `${location.origin}/?join=${d.token}`
+  const me = (S.doc.me?.name || user?.name || '').trim()
+  const text = `${me ? me + ' invited you' : "You're invited"} to Decant, a private wine cellar. Open this link to make your own:`
+  const el = openSheet(`<div class="form invite"><div class="t-top"><button class="icon-btn" data-close aria-label="Close">${I.close}</button><div class="serif t-title">Invite someone</div></div>
+    <div class="invite-card full"><span class="cover-hi">${me ? `<b>${esc(me)}</b> invited you` : "You're invited"}</span><div class="lockup one"><b>Decant</b></div>
+      <p>Your own private cellar: every bottle you own, the moment to open it, and why you loved it.</p></div>
+    <p class="full p small muted">This link is for one person and works for 14 days. They choose their own name and PIN, and get an empty cellar of their own.</p>
+    <div class="form-acts full">${navigator.share ? '<button class="btn wide" id="invShare">Send the invite</button>' : ''}<button class="btn ${navigator.share ? 'ghost' : 'wide'}" id="invCopy">Copy link</button></div></div>`, 'form-sheet')
+  el.querySelector('#invShare')?.addEventListener('click', () => navigator.share({ title: 'Decant', text, url }).catch(() => {}))
+  el.querySelector('#invCopy').addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(`${text} ${url}`); toast('Invite copied ✓') } catch { prompt('Copy this invite link', url) }
+  })
+}
+
 // ----- settings -----
 function settingsSheet() {
   const el = openSheet(`<div class="form"><div class="t-top"><button class="icon-btn" data-close aria-label="Close">${I.close}</button><div class="serif t-title">Account</div></div>
-    <div class="card full acct"><div><b>${DEMO ? 'This device only' : 'Shared cellar'}</b><small class="sync ${S.status}" id="sync2">${statusText()}</small></div></div>
+    <div class="card full acct"><div><b>${DEMO ? 'This device only' : `${esc(user?.name || '')}'s cellar`}</b><small class="sync ${S.status}" id="sync2">${statusText()}</small></div></div>
     <label class="full">Your palate<textarea id="profile" rows="4" placeholder="What you like, so tips can be written for you">${esc(S.doc.profile || '')}</textarea></label>
     <div class="card full hero-set"><b>Welcome picture</b><small>Shown on the sign-in screen. Kept on this phone only.</small>
       <div class="form-acts"><label class="btn ghost small">Choose picture<input type="file" accept="image/*" id="heroPick" hidden></label>${welcomePic() ? '<button class="btn ghost small" data-act="heroclear">Use the default</button>' : ''}</div></div>
-    <div class="card full hero-set"><b>AI helper</b><small>Reads wine labels, fills in details, and writes each bottle's winemaker, pairing and region notes automatically (looking up the winery online). Uses your Claude API key (from console.anthropic.com). Save it once: every device that knows the PIN uses it. Each bottle costs a few cents.</small>
+    <div class="card full hero-set"><b>AI helper</b><small>Reads wine labels, fills in details, and writes each bottle's winemaker, pairing and region notes automatically (looking up the winery online). Uses your Claude API key (from console.anthropic.com). Save it once: all your devices use it. Each bottle costs a few cents.</small>
       <div class="key-box" id="keyBox">${keyBox()}</div></div>
+    ${user?.owner && !DEMO ? `<div class="card full hero-set people"><b>People</b><small>Invite friends to make their own cellar. Each person has their own wines, tastings and PIN; they can't see yours.</small>
+      <div id="peopleList" class="people-list"></div>
+      <div class="form-acts"><button type="button" class="btn small" data-act="invite">Invite someone</button></div></div>` : ''}
     <button class="btn ghost full left" data-act="missingpics">${I.camera} Bottles without a photo (${S.doc.wines.filter(w => !w.label && !w.img).length})</button>
-    <button class="btn ghost full left" data-act="import">${I.upload} Import from the old app</button>
+    ${user?.owner || DEMO ? `<button class="btn ghost full left" data-act="import">${I.upload} Import from the old app</button>` : ''}
     <button class="btn ghost full left" data-act="export">${I.download} Download a backup</button>
     <label class="btn ghost full left">${I.upload} Restore from a backup<input type="file" accept=".json,application/json" id="restore" hidden></label>
     <div class="card full tip"><b>Use it like an app</b><small>iPhone: open in Safari, tap Share, then <i>Add to Home Screen</i>. Android: Chrome menu, then <i>Install app</i>.</small></div>
     ${DEMO ? '' : `<button class="btn ghost full left" data-act="pinchange">Change PIN</button><button class="btn ghost full left danger" data-act="logout">${I.out} Lock this device</button>`}</div>`, 'form-sheet')
   wireKey(el)
+  if (user?.owner && !DEMO) drawPeople(el)
   el.querySelector('#profile').addEventListener('change', e => { S.doc.profile = e.target.value.trim(); commit(); toast('Saved ✓') })
   el.querySelector('#heroPick').addEventListener('change', async e => {
     const f = e.target.files[0]; if (!f) return
@@ -927,8 +1015,10 @@ document.addEventListener('click', e => {
   if (act === 'export') return exportBackup()
   if (act === 'todo') return todoSheet()
   if (act === 'clear') { FKEYS.forEach(([k]) => { ui[k] = '' }); ui.type = ''; ui.q = ''; ui.group = ''; closeAll(); return render() }
-  if (act === 'logout') { closeAll(); if (!DEMO) { fetch('/api/auth', { method: 'DELETE', credentials: 'same-origin' }).catch(() => {}); clearLocal(); try { localStorage.removeItem(AI_KEY) } catch { } } user = null; return pinView('enter') }
+  if (act === 'logout') { closeAll(); if (!DEMO) { fetch('/api/auth', { method: 'DELETE', credentials: 'same-origin' }).catch(() => {}); clearLocal(); try { localStorage.removeItem(AI_KEY); localStorage.removeItem(AI_SHARED) } catch { } } user = null; return pinView('enter') }
   if (act === 'pinchange') return pinChangeSheet()
+  if (act === 'notme' || act === 'havepin') { joinTok = ''; askName = true; history.replaceState(null, '', location.pathname); return pinView('enter') }
+  if (act === 'invite') return inviteSheet()
 })
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && stack.length) closeSheet()
@@ -954,7 +1044,7 @@ async function start() {
     clearLocal(); setOwner(user.id)
     if (DEMO && window.MC_SEED?.doc) S.doc = JSON.parse(JSON.stringify(window.MC_SEED.doc))
   }
-  if (!S.doc.me?.name) S.doc.me = { ...(S.doc.me || {}), name: DEFAULT_NAME }
+  if (!S.doc.me?.name) S.doc.me = { ...(S.doc.me || {}), name: user.name || '' }
   render()
   window.scrollTo(0, 0)
   await syncKey()
@@ -966,12 +1056,23 @@ async function start() {
 
 scrollChrome()
 ;(async function boot() {
-  if (DEMO) { user = { id: 'demo' }; loadLocal('demo'); return welcomeView() }
-  loadLocal('nick') || adoptLocal('nick')
+  if (DEMO) { user = { id: 'demo', owner: true }; ui.owner = true; loadLocal('demo'); return welcomeView() }
+  const who = knownWho()
+  loadLocal(who?.uid || 'nick') || (!who && adoptLocal('nick'))
+  joinTok = new URLSearchParams(location.search).get('join') || ''
   try {
     const r = await fetch('/api/auth', { credentials: 'same-origin', cache: 'no-store' })
     const d = await r.json()
-    if (d.authed) { user = { id: 'nick' }; return welcomeView() }
+    manyProfiles = !!d.many
+    if (joinTok) {
+      const iv = await (await fetch('/api/invite?t=' + encodeURIComponent(joinTok), { cache: 'no-store' })).json().catch(() => ({}))
+      joinBy = iv.by || ''
+      if (iv.ok) return joinView()
+      joinTok = ''; history.replaceState(null, '', location.pathname)
+      if (!d.authed) return joinView(true)
+    }
+    if (d.authed) { signedIn(d); return welcomeView() }
+    askName = manyProfiles && !who
     pinView(d.setup ? 'setup' : 'enter')
   } catch { pinView('enter'); document.getElementById('pinMsg').textContent = 'No connection. Check your internet.' }
 })()

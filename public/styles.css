@@ -1002,3 +1002,31 @@ svg:has(.rg.on) .rg:not(.on) { opacity: .4 }
 .detail .maker h2, .detail .maker .p { color: var(--cream) }
 .detail .maker .link-out { color: var(--cream); border-color: rgba(245, 245, 238, .6) }
 .detail .maker + .region-card { border-top: 0; margin-top: 0 }
+
+/* ---------- Profiles and invites ---------- */
+.pin-name { width: 240px; margin: 14px 0 2px; padding: 11px 16px; border-radius: 999px; border: 1px solid rgba(245, 245, 238, .5); background: rgba(245, 245, 238, .08); color: var(--cream); font: 400 16px var(--text); text-align: center; -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); outline: none }
+.pin-name::placeholder { color: rgba(245, 245, 238, .6) }
+.pin-name:focus { border-color: var(--cream) }
+.pin-switch { margin-top: 14px; background: none; border: 0; color: rgba(245, 245, 238, .8); font: italic 400 14px var(--text); text-decoration: underline; text-underline-offset: 3px; cursor: pointer }
+.welcome.join .cover-blurb.show { display: block; margin-top: 4px }
+.join-form { margin-top: 26px; display: grid; gap: 10px; justify-items: center; width: min(300px, 100%); animation: mc-up 700ms var(--ease-silk) 800ms both }
+.join-form label { display: grid; gap: 10px; justify-items: center; width: 100%; font: 400 11.5px var(--mono); letter-spacing: .18em; text-transform: uppercase; color: rgba(245, 245, 238, .9) }
+.join-form input { width: 100%; padding: 13px 18px; border-radius: 999px; border: 1px solid rgba(245, 245, 238, .55); background: rgba(245, 245, 238, .08); color: var(--cream); font: 400 17px var(--text); text-align: center; letter-spacing: 0; text-transform: none; -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); outline: none }
+.join-form input::placeholder { color: rgba(245, 245, 238, .6) }
+.join-form input:focus { border-color: var(--cream) }
+.join-form .btn.enter { width: 100%; margin-top: 4px }
+.people-list { display: grid; margin: 8px 0 4px }
+.person { display: grid; grid-template-columns: 36px 1fr auto auto; gap: 12px; align-items: center; padding: 10px 0; border-top: 1px solid rgba(67, 74, 56, .12) }
+.person:first-child { border-top: 0 }
+.person-i { width: 36px; height: 36px; border-radius: 50%; background: var(--sage); color: var(--cream); display: grid; place-items: center; font: 400 17px var(--serif) }
+.person-n { display: grid; min-width: 0 }
+.person-n b { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.person-n small { opacity: .65; margin: 0 }
+.person-ai { display: flex; gap: 6px; align-items: center; font: 400 12px var(--mono); letter-spacing: .06em; text-transform: uppercase; white-space: nowrap }
+.person-ai input { accent-color: var(--sage); width: 16px; height: 16px; margin: 0 }
+.person .icon-btn.small { width: 30px; height: 30px }
+.person .icon-btn.small svg { width: 14px; height: 14px }
+.invite-card { background: var(--sage); color: var(--cream); border-radius: 18px; padding: 34px 24px 30px; display: grid; gap: 14px; justify-items: center; text-align: center; margin: 4px 0 6px; box-shadow: 0 18px 40px -24px rgba(40, 46, 32, .55) }
+.invite-card .cover-hi { animation: none; opacity: .85 }
+.invite-card .lockup.one b { font-size: 54px }
+.invite-card p { margin: 0; max-width: 280px; font: italic 400 15.5px/1.5 var(--text); color: rgba(245, 245, 238, .88) }

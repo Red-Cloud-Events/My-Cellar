@@ -70,7 +70,7 @@ export function readyLine(r) {
 
 export function nextView(doc, idx) {
   const list = nextOrder(doc.wines)
-  if (!doc.wines.length) return onboarding()
+  if (!doc.wines.length) return onboarding(ui)
   if (!list.length) return `<section class="hero"><div class="hero-bar">${menuBtn}<h1 class="title-center">Drink next</h1><span></span></div>
     <div class="empty-hero">${I.glass}<h2 class="serif">Nothing in stock</h2><p>Add the bottles you buy and they'll queue up here, most urgent first.</p>
     <button class="btn" data-act="add">${I.plus} Add a bottle</button></div></section>`
@@ -99,14 +99,15 @@ export function nextBody({ w, r }) {
     <div class="row-btns"><button class="btn wide" data-taste="${esc(w.id)}">Open &amp; taste</button><button class="btn ghost" data-open="${esc(w.id)}">Details</button></div>`
 }
 
-function onboarding() {
+function onboarding(ui = {}) {
   return `<section class="hero onboard">
     <div class="hero-bar">${menuBtn}<span></span><span></span></div>
     <div class="lockup one"><b>Decant</b></div>
     <p class="lead">Welcome. Your cellar is empty.</p>
     <div class="ob-cards">
-      <button class="ob" data-act="import"><b>Bring over my old cellar</b><small>Upload the handover zip from the old app: wines, scores and label photos.</small></button>
-      <button class="ob" data-act="add"><b>Start fresh</b><small>Add your first bottle by hand.</small></button>
+      ${ui.owner ? `<button class="ob" data-act="import"><b>Bring over my old cellar</b><small>Upload the handover zip from the old app: wines, scores and label photos.</small></button>
+      <button class="ob" data-act="add"><b>Start fresh</b><small>Add your first bottle by hand.</small></button>`
+      : `<button class="ob" data-act="add"><b>Add your first bottle</b><small>Search for it, snap the label, or type it in. Put it in your cellar, or log one you drank.</small></button>`}
     </div></section>`
 }
 
@@ -182,7 +183,7 @@ function meBlock(doc, W, ui) {
 }
 
 export function homeView(doc, ui) {
-  if (!doc.wines.length) return onboarding()
+  if (!doc.wines.length) return onboarding(ui)
   const W = doc.wines.filter(w => w.consumed > 0)
   const stockN = sum(doc.wines.filter(inStock), w => w.qty), bottles = sum(W, nbOf)
   const recent = [...W].sort((a, b) => (b.lastDrunk || '').localeCompare(a.lastDrunk || '')).slice(0, 12)

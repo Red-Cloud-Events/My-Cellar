@@ -7,7 +7,8 @@ import type { Config } from '@netlify/functions'
 const MAX = 3 * 1024 * 1024
 
 export default async (req: Request) => {
-  if (!(await authed(req))) return new Response('Locked', { status: 401 })
+  const me = await authed(req)
+  if (!me) return new Response('Locked', { status: 401 })
   if (req.method !== 'POST') return new Response('Method not allowed', { status: 405 })
   const { id, url } = await req.json().catch(() => ({})) as { id?: string, url?: string }
   if (!id || !/^[\w.-]{1,80}$/.test(id)) return new Response('Bad id', { status: 400 })
@@ -28,7 +29,7 @@ export default async (req: Request) => {
   // Trust the file itself over the label the shop puts on it.
   const type = sniff(new Uint8Array(buf, 0, Math.min(16, buf.byteLength)))
   if (!type) { console.log('photo not an image', u.hostname, res.headers.get('content-type')); return new Response('Not an image', { status: 415 }) }
-  await getStore({ name: 'labels', consistency: 'strong' }).set(`users/nick/${id}`, buf, { metadata: { type, from: u.href } })
+  await getStore({ name: 'labels', consistency: 'strong' }).set(`users/${me.uid}/${id}`, buf, { metadata: { type, from: u.href } })
   return new Response(null, { status: 204 })
 }
 

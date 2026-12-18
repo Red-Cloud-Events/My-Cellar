@@ -7,11 +7,12 @@ import type { Config, Context } from '@netlify/functions'
 const MAX = 3 * 1024 * 1024
 
 export default async (req: Request, context: Context) => {
-  if (!(await authed(req))) return new Response('Locked', { status: 401 })
+  const me = await authed(req)
+  if (!me) return new Response('Locked', { status: 401 })
   const id = String(context.params.id || '')
   if (!/^[\w.-]{1,80}$/.test(id)) return new Response('Bad id', { status: 400 })
   const store = getStore({ name: 'labels', consistency: 'strong' })
-  const key = `users/nick/${id}`
+  const key = `users/${me.uid}/${id}`
 
   if (req.method === 'GET') {
     const entry = await store.getWithMetadata(key, { type: 'arrayBuffer' })

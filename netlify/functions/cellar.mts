@@ -9,9 +9,10 @@ const json = (body: unknown, status = 200, headers: Record<string, string> = {})
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store', ...headers } })
 
 export default async (req: Request, _context: Context) => {
-  if (!(await authed(req))) return json({ error: 'Locked' }, 401)
+  const me = await authed(req)
+  if (!me) return json({ error: 'Locked' }, 401)
   const store = getStore({ name: 'cellar', consistency: 'strong' })
-  const key = 'users/nick'
+  const key = `users/${me.uid}`
 
   if (req.method === 'GET') {
     const doc = await store.get(key, { type: 'json' }) as any
