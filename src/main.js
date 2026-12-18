@@ -3,7 +3,7 @@ import { nextView, nextBody, nextOrder, cellarView, tastedView, detailView, home
 import { importHandover } from './importer.js'
 import { aiFill, aiKey, AI_KEY, aiDeepen, aiStyle, aiVintages, aiPhoto, testKey } from './lookup.js'
 import { mountRegionMap } from './regionmap.js'
-import { reveal, countUp, pills, flipCapture, flipPlay, barCapture, barPlay, zoomSvg, scrollChrome, softImages, swipeToClose, reduced } from './motion.js'
+import { reveal, countUp, pills, flipCapture, flipPlay, barCapture, barPlay, zoomSvg, scrollChrome, softImages, swipeToClose, reduced, photoGlide, parallax } from './motion.js'
 import { TYPES, BODIES, esc, uid, today, scoreWord, fmtScore, aromasFor, aromaGroups, huesFor, hueAt, DEPTH, NOSE_INT, DEVELOP, TANNIN_FEEL, READY, PALATE, palWord, bodyOf, inStock } from './wine.js'
 import { I } from './icons.js'
 
@@ -208,8 +208,12 @@ function joinView(expired = false) {
 const TABS = [['home', 'Home', I.clock], ['cellar', 'Cellar', I.box], ['tasted', 'Tasted', I.star]]
 let lastTab = null
 // Leave the current page quickly, then draw the next one.
+const TAB_ORDER = ['home', 'cellar', 'tasted']
+let tabDir = 0
 function goTab(k) {
   const sc = $('.screen')
+  tabDir = Math.sign(TAB_ORDER.indexOf(k) - TAB_ORDER.indexOf(ui.tab))
+  if (sc && !reduced()) sc.style.setProperty('--out', tabDir * -18 + 'px')
   if (k === ui.tab || !sc || reduced()) { ui.tab = k; render(); window.scrollTo(0, 0); return }
   sc.classList.add('leave')
   setTimeout(() => { ui.tab = k; render(); window.scrollTo(0, 0) }, 160)
@@ -229,8 +233,9 @@ function render() {
   if (keepQ) { const q = $('#fQ'); q.focus(); q.setSelectionRange(q.value.length, q.value.length); window.scrollTo(0, scrollY) }
   // motion: a new page fades up with its content arriving in turn; a re-draw of the same page stays still
   pills(app); softImages(app)
-  if (fresh) { if (!reduced()) $('.screen')?.classList.add('enter'); reveal(app); countUp(app) }
+  if (fresh) { if (!reduced()) { $('.screen')?.style.setProperty('--in', tabDir * 22 + 'px'); $('.screen')?.classList.add('enter') }; tabDir = 0; reveal(app); countUp(app) }
   else { flipPlay(app, '.list [data-open]', listBefore); barPlay(app, barsBefore) }
+  parallax(window, app.querySelector('.home-hero .hero-photo, .home-hero .scene'), .28)
   if (ui.tab === 'home') autoStyle()
   if (ui.tab === 'tasted') autoVintages()
 }
@@ -314,6 +319,7 @@ function openSheet(html, cls = '', onMount) {
   el.className = 'sheet ' + cls
   el.innerHTML = `<div class="sheet-in">${html}</div>`
   document.body.appendChild(el)
+  if (!stack.length) document.body.style.setProperty('--sy', window.scrollY + 'px')
   document.body.classList.add('locked')
   stack[stack.length - 1]?.el.classList.add('under')
   stack.push({ el, onMount })
@@ -344,10 +350,12 @@ function refreshDetail() {
   }
 }
 
-function openDetail(id) {
+function openDetail(id, from) {
   const w = W(id); if (!w) return
   autoNotes(w)
   const el = openSheet(detailView(w, S.doc, isWriting(id), isFinding(id)), 'detail-sheet', el => { wireScore(el, w); wireRegion(el, w); wireSwipe(el) })
+  photoGlide(from?.querySelector('img'), el)
+  parallax(el, el.querySelector('.d-bottle'), .32)
   el.dataset.id = id
 }
 // Swipe a tasting left to show Edit and Remove.
@@ -1139,7 +1147,7 @@ document.addEventListener('click', e => {
     const note = $('.vnote'); if (note) { const tmp = document.createElement('div'); tmp.innerHTML = vintageChart(S.doc, ui); note.innerHTML = tmp.querySelector('.vnote')?.innerHTML || '' }
     return
   }
-  const open = t.closest('[data-open]'); if (open && !t.closest('.photo-btn')) return openDetail(open.dataset.open)
+  const open = t.closest('[data-open]'); if (open && !t.closest('.photo-btn')) return openDetail(open.dataset.open, open)
   const st = t.closest('#stSeg button'); if (st) { ui.status = st.dataset.k; ui.type = ''; return render() }
   const dx = t.closest('[data-dnx]'); if (dx) { ui.dnOpen = dx.dataset.dnx; document.querySelectorAll('.dn-item').forEach(el => el.classList.toggle('open', el.dataset.dni === ui.dnOpen)); return }
   const ts = t.closest('#tasteSeg button'); if (ts) { ui.taste = ts.dataset.k; return render() }

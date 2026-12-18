@@ -1053,3 +1053,81 @@ svg:has(.rg.on) .rg:not(.on) { opacity: .4 }
 .btn.enter.face:disabled { opacity: .6 }
 .pin.face-in .pin-msg { margin: 10px 0 0 }
 .pin.face-in .pin-switch { margin-top: 4px }
+
+/* =========================================================
+   Native feel: sheets as cards, depth, springy presses
+   ========================================================= */
+:root {
+  --spring: cubic-bezier(.34, 1.45, .64, 1);
+  --lift-1: 0 1px 2px rgba(30, 34, 24, .06), 0 6px 16px -8px rgba(30, 34, 24, .22);
+  --lift-2: 0 2px 6px rgba(30, 34, 24, .08), 0 22px 44px -20px rgba(30, 34, 24, .5);
+}
+html { background: #1b1f17 }
+body { background: var(--cream); transition: background-color 420ms var(--ease-silk) }
+body.locked { background: #1b1f17 }
+.screen { background: var(--cream) }
+
+/* the page sinks back while a panel is open, and rises as you pull the panel down */
+body.locked .screen {
+  transform-origin: 50% calc(var(--sy, 0px) + 40px);
+  transform: scale(calc(.935 + .065 * var(--pull, 0)));
+  filter: brightness(calc(.74 + .26 * var(--pull, 0)));
+  border-radius: 22px; overflow: hidden
+}
+body.pulling .screen, body.pulling .sheet.under { transition: none }
+
+/* panels are cards that rise over the page */
+.sheet:not(.menu-sheet) {
+  top: calc(var(--safe-t) + 12px); border-radius: 22px 22px 0 0;
+  box-shadow: 0 -1px 0 rgba(255, 255, 255, .06), 0 -18px 50px -14px rgba(10, 12, 8, .55)
+}
+.sheet:not(.menu-sheet) > .sheet-in::before {
+  content: ''; position: sticky; top: 7px; z-index: 9; display: block; width: 38px; height: 5px; margin: 7px auto -12px; border-radius: 3px;
+  background: rgba(22, 22, 21, .16)
+}
+.detail-sheet > .sheet-in::before { background: rgba(245, 245, 238, .55) }
+.sheet:not(.menu-sheet) .d-top { padding-top: 14px }
+.sheet:not(.menu-sheet) .d-hero { padding-top: 66px }
+.sheet:not(.menu-sheet) .t-top { padding-top: 16px }
+.sheet.under { scale: calc(.95 + .05 * var(--pull, 0)); translate: 0 -6px; filter: brightness(calc(.8 + .2 * var(--pull, 0))); transform-origin: 50% 0 }
+.sheet.open { transition: transform 560ms cubic-bezier(.2, .9, .25, 1), scale var(--t-surface) var(--ease-glide), translate var(--t-surface) var(--ease-glide), filter var(--t-surface) var(--ease-glide) }
+
+/* depth on the things that float */
+.tabs { box-shadow: var(--lift-2) }
+.fab { box-shadow: 0 2px 4px rgba(30, 34, 24, .12), 0 14px 26px -10px rgba(67, 74, 56, .65) }
+.toast { box-shadow: var(--lift-2) }
+.d-bottle { will-change: transform }
+.d-bottle .label-photo { box-shadow: 0 2px 4px rgba(0, 0, 0, .12), 0 26px 44px -12px rgba(0, 0, 0, .45) }
+.mo-card, .invite-card { box-shadow: var(--lift-1) }
+.home-hero { overflow: hidden }
+.home-hero .hero-photo { will-change: transform }
+
+/* presses: quick in, soft spring back out */
+.btn, .icon-btn, .fab, .wcard, .lrow, .sb, .mo-card, .dn-r, .ob, .hb, .pk-row, .now, .chip, .seg button, .tabs button, .pin-pad button, .tsw-acts button, .me-av {
+  transition-property: transform, background-color, color, border-color, box-shadow, opacity;
+  transition-duration: 460ms; transition-timing-function: var(--spring)
+}
+.btn:active, .icon-btn:active, .fab:active, .wcard:active, .lrow:active, .sb:active, .mo-card:active, .dn-r:active, .ob:active, .pk-row:active, .now:active, .chip:active, .seg button:active, .tabs button:active, .pin-pad button:active, .tsw-acts button:active, .me-av:active {
+  transition-duration: 110ms; transition-timing-function: ease-out
+}
+.wcard:active, .lrow:active, .mo-card:active, .ob:active, .now:active { transform: scale(.975) }
+.fab:active { transform: scale(.9) }
+.sb:active { transform: scale(.94) }
+
+/* tabs slide the way you're going */
+.screen.leave { transform: translateX(var(--out, 0)); transition: opacity 150ms var(--ease-exit), transform 150ms var(--ease-exit) }
+@keyframes mc-page { from { opacity: 0; transform: translateX(var(--in, 0)) translateY(var(--in-y, 6px)) } to { opacity: 1; transform: none } }
+
+/* dialogs rise a little and settle */
+.ask { animation: mc-dim 260ms var(--ease-silk) both; backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px) }
+.ask-box { animation: mc-pop 420ms var(--spring) both; box-shadow: var(--lift-2); border-radius: 16px; border-color: transparent }
+@keyframes mc-dim { from { background: rgba(22, 22, 21, 0) } }
+@keyframes mc-pop { from { opacity: 0; transform: translateY(14px) scale(.96) } }
+
+/* the photo that glides from a list into its page */
+.glide { position: fixed; z-index: 120; margin: 0; object-fit: contain; pointer-events: none; transform-origin: 0 0 }
+
+@media (prefers-reduced-motion: reduce) {
+  body.locked .screen { transform: none; border-radius: 0 }
+  .ask, .ask-box { animation: none }
+}

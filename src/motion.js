@@ -150,17 +150,62 @@ export function softImages(root) {
 }
 
 // ---------- swipe a panel down to close it ----------
+// The panel follows the finger, the page behind rises to meet it, and a quick flick closes it.
 export function swipeToClose(sheet, close) {
-  let y0 = null, dy = 0, h = 0
-  sheet.addEventListener('touchstart', e => { if (sheet.scrollTop > 0 || e.touches.length > 1 || e.target.closest('input,textarea,select,.hscroll,.rng,.vgrid,.tsw')) return; y0 = e.touches[0].clientY; dy = 0; h = sheet.offsetHeight }, { passive: true })
+  let y0 = null, dy = 0, h = 0, lastY = 0, lastT = 0, vel = 0
+  const body = document.body
+  const pull = p => body.style.setProperty('--pull', p.toFixed(3))
+  sheet.addEventListener('touchstart', e => {
+    if (sheet.scrollTop > 0 || e.touches.length > 1 || e.target.closest('input,textarea,select,.hscroll,.rng,.vgrid,.tsw')) return
+    y0 = lastY = e.touches[0].clientY; lastT = e.timeStamp; dy = 0; vel = 0; h = sheet.offsetHeight
+  }, { passive: true })
   sheet.addEventListener('touchmove', e => {
     if (y0 == null) return
-    dy = Math.max(0, e.touches[0].clientY - y0)
-    if (dy > 4) { sheet.style.transition = 'none'; sheet.style.transform = `translateY(${dy}px)` }
+    const y = e.touches[0].clientY
+    if (sheet.scrollTop > 0) { y0 = null; return }
+    // a little resistance at first, so a scroll that starts at the top doesn't feel loose
+    const raw = Math.max(0, y - y0)
+    dy = raw < 40 ? raw * .6 : raw - 16
+    vel = (y - lastY) / Math.max(1, e.timeStamp - lastT); lastY = y; lastT = e.timeStamp
+    if (dy > 4) { sheet.style.transition = 'none'; sheet.style.transform = `translateY(${dy}px)`; body.classList.add('pulling'); pull(Math.min(1, dy / h)) }
   }, { passive: true })
-  sheet.addEventListener('touchend', () => {
+  const end = () => {
     if (y0 == null) return
-    y0 = null; sheet.style.transition = ''
-    if (dy > h * .25) close(); else sheet.style.transform = ''
-  })
+    y0 = null; sheet.style.transition = ''; body.classList.remove('pulling')
+    if (dy > h * .25 || (dy > 40 && vel > .55)) { pull(1); close(); setTimeout(() => pull(0), 420) }
+    else { sheet.style.transform = ''; pull(0) }
+  }
+  sheet.addEventListener('touchend', end); sheet.addEventListener('touchcancel', end)
+}
+
+// ---------- the bottle photo glides from the list into its page ----------
+const zoomOf = () => parseFloat(getComputedStyle(document.documentElement).zoom) || 1
+export function photoGlide(fromImg, sheet) {
+  if (!fromImg || reduced()) return
+  const to = sheet.querySelector('.d-bottle img'); if (!to || !fromImg.naturalWidth) return
+  const z = zoomOf(), a = fromImg.getBoundingClientRect()
+  // where the photo will sit once the panel has finished rising
+  const s = sheet.getBoundingClientRect(), top = parseFloat(getComputedStyle(sheet).top) || 0
+  const b = to.getBoundingClientRect(), shift = s.top - top * z
+  if (!a.width || !b.width) return
+  const ghost = fromImg.cloneNode(); ghost.className = 'glide'
+  Object.assign(ghost.style, { left: a.left / z + 'px', top: a.top / z + 'px', width: a.width / z + 'px', height: a.height / z + 'px' })
+  document.body.appendChild(ghost); to.style.opacity = '0'
+  const sc = b.height / a.height, dx = (b.left + b.width / 2 - a.left - a.width * sc / 2) / z, dyy = (b.top - shift - a.top) / z
+  ghost.animate([{ transform: 'none', borderRadius: '6px' }, { transform: `translate(${dx}px, ${dyy}px) scale(${sc})`, borderRadius: '2px' }],
+    { duration: 560, easing: 'cubic-bezier(.22, 1, .36, 1)', fill: 'forwards' }).finished
+    .then(() => { to.style.transition = 'opacity 160ms'; to.style.opacity = ''; setTimeout(() => ghost.remove(), 170) })
+}
+
+// ---------- gentle parallax: big photos move a little slower than the page ----------
+let winEl = null, winHooked = false
+export function parallax(scroller, el, rate = .3) {
+  if (!el || reduced()) return
+  let raf = 0
+  const top = () => scroller === window ? window.scrollY : scroller.scrollTop
+  const target = () => scroller === window ? winEl : el
+  const run = () => { raf = 0; const t = target(); if (!t || !t.isConnected) return; const y = top(); if (y > 900) return; t.style.transform = `translate3d(0, ${(y * rate).toFixed(1)}px, 0) scale(${(1 + y * .00025).toFixed(4)})` }
+  if (scroller === window) { winEl = el; if (winHooked) return run(); winHooked = true }
+  ;(scroller === window ? window : scroller).addEventListener('scroll', () => { if (!raf) raf = requestAnimationFrame(run) }, { passive: true })
+  run()
 }
