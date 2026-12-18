@@ -8,6 +8,7 @@ import { TYPES, BODIES, esc, uid, today, scoreWord, fmtScore, aromasFor, aromaGr
 import { I } from './icons.js'
 import { sliderHtml, wireSliders } from './slider.js'
 import { cutout } from './cutout.js'
+import { makeAll, shareSheetHtml, fileName } from './share.js'
 
 const $ = s => document.querySelector(s)
 const app = $('#app')
@@ -975,6 +976,39 @@ function picFixSheet(id) {
   el.querySelector('[data-photo]').addEventListener('change', () => setTimeout(() => closeSheet(), 50))
 }
 
+// ---------- share to Instagram ----------
+async function shareSheet(id) {
+  const w = W(id); if (!w) return
+  const el = openSheet(shareSheetHtml(w, `<button class="icon-btn" data-close aria-label="Close">${I.close}</button>`), 'form-sheet share-sheet')
+  const row = el.querySelector('#shRow'), dots = el.querySelector('#shDots'), hint = el.querySelector('#shHint'), acts = el.querySelector('#shActs')
+  let items
+  try { items = await makeAll(w) } catch { row.innerHTML = '<div class="sh-wait">The images could not be made just now.</div>'; return }
+  row.innerHTML = items.map((o, i) => `<figure class="sh-it${o.sticker ? ' stk' : ' sto'}" data-i="${i}"><div class="sh-pv"><img src="${o.url}" alt="${esc(o.name)}"></div><figcaption>${esc(o.name)}</figcaption></figure>`).join('')
+  dots.innerHTML = items.map(() => '<i></i>').join('')
+  let cur = -1
+  const set = i => {
+    i = Math.max(0, Math.min(items.length - 1, i)); if (i === cur) return; cur = i
+    ;[...dots.children].forEach((d, j) => d.classList.toggle('on', j === i))
+    const o = items[i]
+    hint.textContent = o.sticker ? 'Copy it, then start an Instagram story with your photo and paste. It lands as a sticker you can move and resize.' : 'Tap Share, then Instagram, then Story.'
+    acts.innerHTML = o.sticker ? '<button class="btn wide" data-sh="copy">Copy sticker</button><button class="btn ghost" data-sh="share">Share</button>' : '<button class="btn wide" data-sh="share">Share to story</button>'
+  }
+  row.addEventListener('scroll', () => { const f = row.firstElementChild; if (f) set(Math.round(row.scrollLeft / (f.offsetWidth + 14))) }, { passive: true })
+  row.addEventListener('click', e => { const f = e.target.closest('.sh-it'); if (f) f.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' }) })
+  acts.addEventListener('click', async e => {
+    const b = e.target.closest('[data-sh]'), o = items[cur]; if (!b || !o) return
+    if (b.dataset.sh === 'copy') {
+      try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': o.blob })]); toast('Sticker copied. Paste it in your story') }
+      catch { toast('Copy did not work here. Try Share', true) }
+      return
+    }
+    const file = new File([o.blob], fileName(w, o.k), { type: 'image/png' })
+    if (navigator.canShare?.({ files: [file] })) { try { await navigator.share({ files: [file] }) } catch {} }
+    else { const a = document.createElement('a'); a.href = o.url; a.download = file.name; a.click() }
+  })
+  set(0)
+}
+
 function photoLinkSheet(id) {
   const w = W(id)
   const el = openSheet(`<form class="form" id="plf"><div class="t-top"><button type="button" class="icon-btn" data-close aria-label="Close">${I.close}</button><div class="serif t-title">Find a photo</div></div>
@@ -1239,6 +1273,7 @@ document.addEventListener('click', e => {
   const tab = t.closest('.tabs [data-tab]'); if (tab) { closeAll(); return goTab(tab.dataset.tab) }
   const taste = t.closest('[data-taste]'); if (taste) return tastingSession(taste.dataset.taste)
   const edit = t.closest('[data-edit]'); if (edit) return wineForm(edit.dataset.edit)
+  const shr = t.closest('[data-share]'); if (shr) return shareSheet(shr.dataset.share)
   const notes = t.closest('[data-notes]'); if (notes) return notesForm(notes.dataset.notes)
   const gt = t.closest('[data-goto]'); if (gt) { closeAll(); return goTab(gt.dataset.goto) }
   const rg = t.closest('[data-reg]'); if (rg) return pickRegion(rg.dataset.reg)

@@ -1249,3 +1249,25 @@ html { touch-action: pan-x pan-y; -webkit-text-size-adjust: 100%; text-size-adju
 .st-ref dd span { white-space: nowrap }
 .st-ref dd { display: flex; flex-wrap: wrap; align-items: baseline; row-gap: 2px }
 .st-top { font-size: 18px }
+
+/* ---------- Share to Instagram ---------- */
+.d-tr { display: flex; gap: 8px }
+.share { padding: 0 20px }
+.sh-sub { margin: 2px 0 18px; font: italic 400 16px var(--text); color: var(--mute) }
+.sh-row { display: flex; gap: 14px; overflow-x: auto; scroll-snap-type: x mandatory; margin: 0 -20px; padding: 4px 20px 6px; scrollbar-width: none; -webkit-overflow-scrolling: touch }
+.sh-row::-webkit-scrollbar { display: none }
+.sh-it { flex: 0 0 78%; margin: 0; scroll-snap-align: center; cursor: pointer }
+.sh-pv { height: min(52vh, 440px); border-radius: 22px; display: grid; place-items: center; overflow: hidden;
+  background: radial-gradient(120% 90% at 40% 30%, #b89470, #4d3424 55%, #140e0b) }
+.sh-it.sto .sh-pv { background: #E4E5DA }
+.sh-pv img { max-width: 84%; max-height: calc(min(52vh, 440px) * .74); display: block }
+.sh-it.sto .sh-pv img { max-height: calc(min(52vh, 440px) * .92); border-radius: 14px; box-shadow: 0 14px 34px rgba(0, 0, 0, .22) }
+.sh-it figcaption { margin-top: 10px; text-align: center; font: 600 10px var(--sans); letter-spacing: .16em; text-transform: uppercase; color: var(--sage) }
+.sh-wait { flex: 1; height: min(52vh, 440px); display: flex; flex-direction: column; gap: 12px; align-items: center; justify-content: center; font: italic 400 16px var(--text); color: var(--mute) }
+.sh-dots { display: flex; justify-content: center; gap: 6px; margin: 12px 0 4px; pointer-events: none }
+.sh-dots i { width: 6px; height: 6px; border-radius: 50%; background: rgba(67, 74, 56, .25); transition: background var(--t-state) }
+.sh-dots i.on { background: var(--sage) }
+.sh-hint { min-height: 42px; margin: 6px auto 4px; max-width: 340px; text-align: center; font: 400 14px/1.45 var(--text); color: var(--mute) }
+.sh-acts { position: sticky; bottom: 0; display: flex; gap: 10px; padding: 10px 0 calc(14px + var(--safe-b)); background: linear-gradient(rgba(245,245,238,0), var(--cream) 30%) }
+.sh-acts .btn.wide { flex: 1 }
+.share-sheet .sheet-in { padding-bottom: 0 }

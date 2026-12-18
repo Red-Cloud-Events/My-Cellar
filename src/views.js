@@ -620,7 +620,7 @@ export function detailView(w, doc, writing = false, finding = false) {
     ['Community', w.ct ? w.ct + ' / 100' : ''], ['Added', fmtDate(w.added)],
   ].filter(f => f[1])
   return `<div class="detail">
-    <div class="d-top"><button class="icon-btn" data-close aria-label="Back">${I.back}</button><span class="d-mini" aria-hidden="true">${esc(H.title || w.name)}${w.vintage ? ` <i>${esc(w.vintage)}</i>` : ''}</span><button class="icon-btn" data-edit="${esc(w.id)}" aria-label="Edit wine">${I.edit}</button></div>
+    <div class="d-top"><button class="icon-btn" data-close aria-label="Back">${I.back}</button><span class="d-mini" aria-hidden="true">${esc(H.title || w.name)}${w.vintage ? ` <i>${esc(w.vintage)}</i>` : ''}</span><span class="d-tr"><button class="icon-btn" data-share="${esc(w.id)}" aria-label="Share">${I.share}</button><button class="icon-btn" data-edit="${esc(w.id)}" aria-label="Edit wine">${I.edit}</button></span></div>
     <div class="d-hero pic-hero">
       <div class="d-bottle">${pic(w, 'huge')}</div>
       ${finding ? '<div class="pic-finding"><span class="dots3"><i></i><i></i><i></i></span>Finding the bottle photo…</div>' : w.label || w.img ? `<button class="pic-note" data-picfix="${esc(w.id)}">${w.img && w.pic?.src ? `From ${esc(w.pic.src)}${w.pic.match && w.pic.match !== 'exact' ? ' · ' + esc(w.pic.match) : ''}` : ''}<u>Change photo</u></button>` : `<div class="photo-acts">
