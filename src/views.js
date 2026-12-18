@@ -245,7 +245,8 @@ export function wineCard(w) {
     : inStock(w)
       ? `<span class="pill">${w.qty} in stock</span><i class="word">${r.state === 'young' ? 'Ready ' + r.from : r.state === 'past' ? 'Drink now' : r.state === 'soon' ? 'Drink soon' : 'Ready'}</i>`
       : `<span class="pill dim">Not scored</span>`
-  return `<article class="wcard nopic" data-open="${esc(w.id)}" tabindex="0">
+  return `<article class="wcard" data-open="${esc(w.id)}" tabindex="0">
+    <span class="wpic pic-box">${w.label || w.img ? pic(w) : shelfIcon(w)}</span>
     <div class="wbody">
       <div class="eyebrow">${esc([w.region || w.country, w.vintage].filter(Boolean).join(' · '))}</div>
       <h3 class="serif">${esc(w.name)}</h3>

@@ -984,3 +984,10 @@ svg:has(.rg.on) .rg:not(.on) { opacity: .4 }
 .where-seg { display: grid; grid-template-columns: 1fr 1fr; gap: 6px }
 .where-hint { display: none; font: italic 400 13px var(--text); color: var(--mute) }
 .drank .where-hint { display: block }
+
+/* Cellar list: bottle photo first, then the text */
+.wcard { grid-template-columns: 76px 1fr; gap: 16px; align-items: center; padding: 14px 0 }
+.wpic { width: 76px; height: 112px; border-radius: 10px; display: grid; place-items: center }
+.wpic .bottle-pic { max-height: 108px; max-width: 70px }
+.wpic .sb-ico { height: 80px; width: auto }
+.wcard .wbody { min-width: 0 }
