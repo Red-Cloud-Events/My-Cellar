@@ -1151,3 +1151,17 @@ body.pulling .screen, body.pulling .sheet.under { transition: none }
 .mo-card .shelf { border-top: 1px solid rgba(67, 74, 56, .14) }
 .mo-card .sb-pic { background: rgba(255, 255, 255, .6) !important }
 @media (prefers-reduced-motion: reduce) { .swirl-w { animation: none } }
+
+/* Opening screen: "Tonight, perhaps" — one ready bottle at a time, quiet and centred at the bottom. */
+.welcome .cover-in { padding-bottom: calc(150px + var(--safe-b)) }
+.welcome.has-pin .cover-in, .welcome.join .cover-in { padding-bottom: calc(40px + var(--safe-b)) }
+.tonight { position: absolute; z-index: 2; left: 0; right: 0; bottom: calc(30px + var(--safe-b)); display: grid; justify-items: center; gap: 8px; color: var(--cream); text-align: center; animation: mc-up 800ms var(--ease-silk) 900ms both }
+.tn-k { font: 400 10px var(--mono); letter-spacing: .2em; text-transform: uppercase; opacity: .72 }
+.tn-stage { display: grid; width: 100%; max-width: 360px }
+.tn { grid-area: 1 / 1; align-self: center; display: grid; gap: 5px; justify-items: center; padding: 2px 20px; background: none; border: 0; color: inherit; cursor: pointer; opacity: 0; transform: translateY(6px); pointer-events: none; transition: opacity 700ms var(--ease-silk), transform 700ms var(--ease-silk) }
+.tn.on { opacity: 1; transform: none; pointer-events: auto }
+.tn-t { font: 400 20px/1.2 var(--serif); text-wrap: balance } .tn-t i { font-style: normal; opacity: .65; font-size: 16px }
+.tn small { font: italic 400 13px var(--text); opacity: .78 }
+.tn-dots { display: flex; gap: 6px; margin-top: 4px } .tn-dots i { width: 5px; height: 5px; border-radius: 50%; background: rgba(245, 245, 238, .35); transition: background 500ms } .tn-dots i.on { background: var(--cream) }
+.welcome.cover.leaving .tonight { opacity: 0; transition: opacity 380ms var(--ease-exit) }
+@media (min-width: 700px) { .tn-t { font-size: 24px } .tn small { font-size: 15px } .tonight { bottom: calc(48px + var(--safe-b)) } }

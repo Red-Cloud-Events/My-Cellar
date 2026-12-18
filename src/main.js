@@ -4,7 +4,7 @@ import { importHandover } from './importer.js'
 import { aiFill, aiKey, AI_KEY, aiDeepen, aiStyle, aiVintages, aiPhoto, testKey } from './lookup.js'
 import { mountRegionMap } from './regionmap.js'
 import { reveal, countUp, pills, flipCapture, flipPlay, barCapture, barPlay, zoomSvg, scrollChrome, softImages, swipeToClose, reduced, photoGlide, parallax } from './motion.js'
-import { TYPES, BODIES, esc, uid, today, scoreWord, fmtScore, aromasFor, aromaGroups, huesFor, hueAt, DEPTH, NOSE_INT, DEVELOP, TANNIN_FEEL, READY, PALATE, palWord, bodyOf, inStock } from './wine.js'
+import { TYPES, BODIES, esc, uid, today, scoreWord, fmtScore, aromasFor, aromaGroups, huesFor, hueAt, DEPTH, NOSE_INT, DEVELOP, TANNIN_FEEL, READY, PALATE, palWord, bodyOf, inStock, readiness } from './wine.js'
 import { I } from './icons.js'
 
 const $ = s => document.querySelector(s)
@@ -65,6 +65,46 @@ let faceOn = false, faceOk = false, showPad = false
 const FACE = /iPhone|iPad/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1) ? 'Face ID' : /Macintosh/.test(navigator.userAgent) ? 'Touch ID' : 'your fingerprint'
 const faceReady = (async () => { try { faceOk = !DEMO && !!window.PublicKeyCredential && await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable() } catch { faceOk = false } })()
 
+// "Tonight, perhaps" on the opening screen: up to three bottles in the fridge that are ready now,
+// the ones to drink soonest first, shown one at a time with serving temperature and grape.
+function tonightPicks() {
+  try { if (user && !S.doc?.wines?.length) loadLocal(user.id) } catch { }
+  const rank = { past: 0, soon: 1, ready: 2 }
+  return (S.doc?.wines || []).filter(w => inStock(w) && readiness(w).state !== 'young')
+    .sort((a, b) => rank[readiness(a).state] - rank[readiness(b).state] || (+a.vintage || 9999) - (+b.vintage || 9999)).slice(0, 3)
+}
+const tempOf = w => {
+  const t = w.know?.s || w.knowPrev?.s || ''
+  const m = t.match(/(\d{1,2})\s*(?:[-–]|to)\s*(\d{1,2})\s*°\s*C/i) || t.match(/(\d{1,2})\s*°\s*C/i)
+  return m ? (m[2] ? `${m[1]}–${m[2]}°C` : `${m[1]}°C`) : ''
+}
+function pickName(w) {
+  const name = w.name || '', pr = w.producer || ''
+  const words = pr.toLowerCase().split(/\s+/).filter(x => x.length > 3 && !/^(château|chateau|domaine|bodega|bodegas|tenuta|maison)$/.test(x))
+  return !pr || pr === name || words.some(x => name.toLowerCase().includes(x)) ? name : `${pr} ${name}`
+}
+function tonightHtml() {
+  const L = tonightPicks()
+  if (!L.length) return ''
+  return `<div class="tonight" id="tonight"><span class="tn-k">Tonight, perhaps</span><div class="tn-stage">${L.map((w, i) => `<button class="tn${i ? '' : ' on'}" data-act="tonight" data-id="${esc(w.id)}">
+    <span class="tn-t">${esc(pickName(w)).replace(/-/g, "\u2011")}${w.vintage ? ` <i>${esc(w.vintage)}</i>` : ''}</span>
+    <small>${esc([tempOf(w), (w.grape || '').split(/\s*[\/,]\s*/).slice(0, 2).join(' & ')].filter(Boolean).join(' · '))}</small></button>`).join('')}</div>
+    ${L.length > 1 ? `<span class="tn-dots">${L.map((_, i) => `<i class="${i ? '' : 'on'}"></i>`).join('')}</span>` : ''}</div>`
+}
+let tonightTimer = 0
+function tonightCycle() {
+  clearInterval(tonightTimer)
+  const box = document.getElementById('tonight'); if (!box) return
+  const items = [...box.querySelectorAll('.tn')], dots = [...box.querySelectorAll('.tn-dots i')]
+  if (items.length < 2 || reduced()) return
+  let k = 0
+  tonightTimer = setInterval(() => {
+    if (!box.isConnected) return clearInterval(tonightTimer)
+    k = (k + 1) % items.length
+    items.forEach((x, i) => x.classList.toggle('on', i === k)); dots.forEach((x, i) => x.classList.toggle('on', i === k))
+  }, 4500)
+}
+
 // Opening screen: the welcome picture, then the PIN (or one button once this device knows it).
 let pinMode = 'enter', pinFirst = ''
 function welcomeView(withPin = false) {
@@ -87,7 +127,8 @@ function welcomeView(withPin = false) {
         <div class="pin-pad">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<button data-pin="${n}">${n}</button>`).join('')}<span></span><button data-pin="0">0</button><button data-pin="del" aria-label="Delete">${I.back}</button></div>
         ${pinMode === 'enter' && manyProfiles && !askName ? `<button class="pin-switch" data-act="notme">Not ${esc(name || 'you')}?</button>` : ''}</div>`
       : '<button class="btn enter" data-act="enter">Enter my cellar</button>'}
-    </div></main>`
+    </div>${withPin || joinTok ? '' : tonightHtml()}</main>`
+  tonightCycle()
 }
 function pinView(mode) {
   pinMode = mode || pinMode; pinFirst = ''; pinBuf = ''
@@ -1161,6 +1202,7 @@ document.addEventListener('click', e => {
   if (act === 'filters') return filtersSheet()
   if (act === 'settings') return settingsSheet()
   if (act === 'menu') return menuSheet()
+  if (act === 'tonight') { const id = t.closest('[data-act]').dataset.id, go = () => { start(); setTimeout(() => openDetail(id), 60) }; clearInterval(tonightTimer); const w = $('.welcome'); if (!w || reduced()) return go(); w.classList.add('leaving'); return setTimeout(go, 380) }
   if (act === 'enter') { const w = $('.welcome'); if (!w || reduced()) return start(); w.classList.add('leaving'); return setTimeout(start, 380) }
   if (act === 'seecellar') { closeAll(); ui.tab = 'home'; render(); window.scrollTo(0, 0); return }
   if (act === 'heroclear') { try { localStorage.removeItem(HERO_KEY) } catch { } closeAll(); return toast('Back to the vineyard ✓') }
