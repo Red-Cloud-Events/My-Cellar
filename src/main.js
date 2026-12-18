@@ -316,7 +316,7 @@ function autoVintages() {
 let styleBusy = false
 function autoStyle() {
   const W = S.doc.wines.filter(w => w.consumed > 0), me = S.doc.me || {}
-  const n = W.reduce((a, w) => a + (w.consumed || 0), 0), sig = 'v6|' + n + '|' + W.map(w => w.rating || 0).join(',') + '|' + (S.doc.profile || '')
+  const n = W.reduce((a, w) => a + (w.consumed || 0), 0), sig = 'v7|' + n + '|' + W.map(w => w.rating || 0).join(',') + '|' + (S.doc.profile || '')
   if (!aiKey() || styleBusy || !W.length || me.styleSig === sig) return
   styleBusy = true; ui.styling = true; if (!stack.length) { const y = window.scrollY; render(); window.scrollTo(0, y) }
   aiStyle(W, S.doc.profile || '')

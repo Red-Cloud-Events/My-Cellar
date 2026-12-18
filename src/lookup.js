@@ -1,7 +1,7 @@
 // Wine lookup for the add-wine form.
 // Claude: fills the gaps from typed text and/or a label photo,
 //    using the person's own API key saved on this device only.
-import { TYPES, BODIES } from './wine.js'
+import { TYPES, BODIES, palWord } from './wine.js'
 
 export const AI_KEY = 'mc-ai-key'
 export const aiKey = () => localStorage.getItem(AI_KEY) || ''
@@ -154,18 +154,19 @@ const STYLE = {
   properties: {
     title: { type: 'string', description: 'a short, elegant name for the style of the wines they score highest, 2 to 5 words, e.g. "Right Bank classicist"' },
     grapes: { type: 'array', items: { type: 'string' }, description: 'their 3 favourite grapes, judged by the scores they gave (highest average score first), not by how often they drink them; single grape names, e.g. "Nebbiolo"' },
-    style: { type: 'array', items: { type: 'string' }, description: '3 short descriptors of the style of the wines they score highest, 1 to 3 words each, e.g. "savoury", "high acidity", "a little age"' },
+    style: { type: 'array', items: { type: 'string' }, description: 'the palate profile of the wines they score highest, as a sommelier would note it: 4 short descriptors in order — sweetness and body, acidity, tannin (or texture for whites), then flavour/character. 1 to 3 words each, lower case, e.g. "dry, full-bodied", "fresh acidity", "firm, fine tannins", "savoury, earthy"' },
   },
 }
 export async function aiStyle(wines, profile = '') {
-  const list = wines.map(w => [w.producer, w.name, w.vintage, w.type, w.grape, w.region, w.country].filter(Boolean).join(' / ') + ` x${w.consumed || 1}` + (w.rating > 0 ? `, scored ${w.rating}/10` : '')).join('\n')
+  const pal = t => t ? '; their note: ' + ['sweet', 'acidity', 'tannin', 'body', 'finish'].filter(k => t[k] != null).map(k => `${k} ${palWord(k, t[k]).toLowerCase()}`).concat((t.aromas || []).slice(0, 4)).join(', ') : ''
+  const list = wines.map(w => [w.producer, w.name, w.vintage, w.type, w.grape, w.region, w.country].filter(Boolean).join(' / ') + ` x${w.consumed || 1}` + (w.rating > 0 ? `, scored ${w.rating}/10` : '') + pal((w.tastings || []).slice(-1)[0])).join('\n')
   const d = await ask({
     system: 'You sum up a wine drinker\'s style for their cellar app, precise and understated, like a good sommelier. Plain text, no markdown.',
     content: [{ type: 'text', text: `Wines they have drunk:\n${list}${profile ? '\nIn their own words: ' + profile : ''}` }],
     schema: STYLE,
   })
   const L = a => (Array.isArray(a) ? a : []).map(clean).filter(Boolean).slice(0, 3)
-  return { v: 5, title: clean(d.title), grapes: L(d.grapes), style: L(d.style) }
+  return { v: 6, title: clean(d.title), grapes: L(d.grapes), style: (Array.isArray(d.style) ? d.style : []).map(clean).filter(Boolean).slice(0, 4) }
 }
 
 // ---------- Vintage chart ----------

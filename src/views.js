@@ -2,7 +2,7 @@ import { sliderHtml } from './slider.js'
 // Screen templates. Each returns an HTML string.
 import {
   TCOL, TYPES, BODIES, OLD_WORLD, esc, flag, money, inStock, sum, avg, bodyOf, readiness, windowOf,
-  spanText, scoreWord, fmtScore, dots, MONTHS, fmtDate, bottleSvg, tastingLine,
+  spanText, scoreWord, fmtScore, dots, MONTHS, fmtDate, bottleSvg, tastingLine, palWord,
 } from './wine.js'
 import { REG, CEN, mapSvg, inMap } from './map.js'
 import { I } from './icons.js'
@@ -177,19 +177,29 @@ function favs(W, keysOf, n = 3) {
 }
 const grapesOf = w => String(w.grape || '').split(/\s*[\/,&]\s*|\s+and\s+/).map(g => g.replace(/-led.*| blend$/i, '').trim())
   .filter(g => g && g.length < 24 && !/^(red|white|rosé|rose)\b|blend/i.test(g)).slice(0, 2)
+// Palate profile of the wines they score highest, in a sommelier's words (no AI needed).
+function palateOf(W) {
+  const top = W.filter(w => w.rating > 0).sort((a, b) => b.rating - a.rating).slice(0, 5)
+  const T = top.flatMap(w => (w.tastings || []).slice(-1))
+  const m = k => { const v = T.map(t => t[k]).filter(x => x != null); return v.length ? palWord(k, avg(v)).toLowerCase() : '' }
+  if (T.length) {
+    const red = top.some(w => w.type === 'Red')
+    return [[m('sweet'), m('body') && (m('body') === 'full' ? 'full-bodied' : m('body') + ' body')].filter(Boolean).join(', '),
+      m('acidity') && m('acidity') + ' acidity', red && m('tannin') && m('tannin') + ' tannin', m('finish') && m('finish') + ' finish'].filter(Boolean)
+  }
+  const bodyW = { Light: 'light-bodied', Medium: 'medium-bodied', Full: 'full-bodied' }
+  const t = favs(W, w => w.type ? [w.type] : [], 1)[0], b = favs(W, w => [bodyOf(w)], 1)[0]
+  return t ? [[bodyW[b], t.toLowerCase()].filter(Boolean).join(' ')] : []
+}
 function styleCard(doc, W, ui) {
-  const st = doc.me?.style || {}, ai = st.v === 5
+  const st = doc.me?.style || {}, ai = st.v === 6
   const grapes = ai && st.grapes?.length ? st.grapes : favs(W, grapesOf)
   const regions = favs(W, w => { const r = regionOnly(w) || w.country; return r ? [r] : [] })
-  const bodyW = { Light: 'Light', Medium: 'Medium-bodied', Full: 'Full-bodied' }
-  const t = favs(W, w => w.type ? [w.type] : [], 1)[0], b = favs(W, w => [bodyOf(w)], 1)[0]
-  const style = ai && st.style?.length ? st.style : [t ? `${bodyW[b] || ''} ${t.toLowerCase()}s`.trim() : ''].filter(Boolean)
-  const top = [...W].filter(w => w.rating > 0).sort((a, b) => b.rating - a.rating || (b.lastDrunk || '').localeCompare(a.lastDrunk || ''))[0]
+  const style = ai && st.style?.length ? st.style : palateOf(W)
   const rows = [
     ['Favourite grapes', grapes.map(x => `<span>${esc(x)}</span>`).join('<i>·</i>')],
     ['Favourite regions', regions.map(x => `<span>${esc(x)}</span>`).join('<i>·</i>')],
-    ['Style', style.map(x => `<span>${esc(x)}</span>`).join('<i>·</i>')],
-    ['Top bottle', top ? `<button class="st-top" data-open="${esc(top.id)}">${esc([top.producer, top.name].filter((x, i, a) => x && !(i && a[0] && x.toLowerCase().includes(a[0].toLowerCase()))).join(' '))}${top.vintage ? ` ${esc(top.vintage)}` : ''}<b>${fmtScore(top.rating)}</b></button>` : ''],
+    ['Palate', style.map(x => `<span>${esc(x.charAt(0).toUpperCase() + x.slice(1))}</span>`).join('<i>·</i>')],
   ].filter(r => r[1])
   return `<div class="style-card"><span class="eyebrow">Your wine style</span><h3 class="serif">${esc(st.title || plainStyle(W).title)}</h3>
     <dl class="st-ref">${rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>

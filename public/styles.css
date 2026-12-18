@@ -1247,4 +1247,5 @@ html { touch-action: pan-x pan-y; -webkit-text-size-adjust: 100%; text-size-adju
 .st-ref dt { margin-bottom: 5px }
 .st-ref dd { font-size: 18px; line-height: 1.35 }
 .st-ref dd span { white-space: nowrap }
+.st-ref dd { display: flex; flex-wrap: wrap; align-items: baseline; row-gap: 2px }
 .st-top { font-size: 18px }
