@@ -1,4 +1,4 @@
-import { S, DEMO, onChange, loadLocal, adoptLocal, migrateLabels, keepPhoto, clearLocal, pull, commit, setOwner, uploadLabel, deleteLabel, shrinkImage } from './store.js'
+import { S, DEMO, tid, onChange, loadLocal, adoptLocal, migrateLabels, keepPhoto, clearLocal, pull, commit, setOwner, uploadLabel, deleteLabel, shrinkImage } from './store.js'
 import { nextView, nextBody, nextOrder, cellarView, tastedView, detailView, homeView, avatar, AVATARS, topRegions, VINT_YEARS, vintageChart, homeMap, regionPoints, regionPanel, regionChips, FKEYS, fval, scene, photoLinks, pic } from './views.js'
 import { importHandover } from './importer.js'
 import { aiFill, aiKey, AI_KEY, aiDeepen, aiStyle, aiVintages, aiPhoto, testKey } from './lookup.js'
@@ -279,15 +279,82 @@ function refreshDetail() {
     const sc = top.el.scrollTop
     top.el.querySelector('.sheet-in').innerHTML = detailView(w, S.doc, isWriting(w.id), isFinding(w.id))
     top.el.scrollTop = sc
-    wireScore(top.el, w); wireRegion(top.el, w); softImages(top.el)
+    wireScore(top.el, w); wireRegion(top.el, w); wireSwipe(top.el); softImages(top.el)
   }
 }
 
 function openDetail(id) {
   const w = W(id); if (!w) return
   autoNotes(w)
-  const el = openSheet(detailView(w, S.doc, isWriting(id), isFinding(id)), 'detail-sheet', el => { wireScore(el, w); wireRegion(el, w) })
+  const el = openSheet(detailView(w, S.doc, isWriting(id), isFinding(id)), 'detail-sheet', el => { wireScore(el, w); wireRegion(el, w); wireSwipe(el) })
   el.dataset.id = id
+}
+// Swipe a tasting left to show Edit and Remove.
+const SW = 156
+function wireSwipe(el) {
+  el.querySelectorAll('.tsw').forEach(sw => {
+    const row = sw.querySelector('.trow')
+    let x0 = null, y0 = 0, base = 0, x = 0, drag = null
+    const shut = except => el.querySelectorAll('.tsw.open').forEach(o => { if (o !== except) o.classList.remove('open') })
+    row.addEventListener('pointerdown', e => { x0 = e.clientX; y0 = e.clientY; base = sw.classList.contains('open') ? -SW : 0; x = base; drag = null })
+    row.addEventListener('pointermove', e => {
+      if (x0 === null) return
+      const dx = e.clientX - x0, dy = e.clientY - y0
+      if (drag === null) {
+        if (Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(dy)) { drag = true; shut(sw); try { row.setPointerCapture(e.pointerId) } catch { } }
+        else if (Math.abs(dy) > 8) { x0 = null; return }
+        else return
+      }
+      x = Math.max(-SW - 36, Math.min(0, base + dx))
+      row.style.transition = 'none'; row.style.transform = `translateX(${x}px)`
+    })
+    const end = () => {
+      if (x0 === null) return
+      x0 = null; row.style.transition = ''; row.style.transform = ''
+      if (drag) sw.classList.toggle('open', x < -SW / 2)
+      else if (sw.classList.contains('open')) sw.classList.remove('open')
+    }
+    row.addEventListener('pointerup', end); row.addEventListener('pointercancel', end)
+  })
+}
+const findTasting = (w, id) => (w?.tastings || []).find(t => tid(t) === id)
+function removeTasting(wid, id) {
+  const w = W(wid), t = findTasting(w, id); if (!t) return
+  w.tastings = w.tastings.filter(x => x !== t)
+  w.tDel = [...(w.tDel || []), id].slice(-200)
+  w.consumed = Math.max(0, (+w.consumed || 0) - 1)
+  if (t.where === 'fridge') w.qty = (+w.qty || 0) + 1
+  const last = w.tastings[w.tastings.length - 1]
+  w.lastDrunk = last?.d || ''
+  if (last?.score > 0) w.rating = last.score
+  w.u = Date.now(); commit(); refreshDetail(); render()
+  toast(t.where === 'fridge' ? 'Tasting removed · bottle back in your cellar' : 'Tasting removed')
+}
+function editTasting(wid, id) {
+  const w = W(wid), t = findTasting(w, id); if (!t) return
+  const sc = t.score || 0
+  const el = openSheet(`<form class="form" id="tef"><div class="t-top"><button type="button" class="icon-btn" data-close aria-label="Close">${I.close}</button><div class="serif t-title">Edit tasting</div></div>
+    <p class="full p muted">${esc(w.producer ? w.producer + ' · ' : '')}${esc(w.name)}${w.vintage ? ' ' + esc(w.vintage) : ''}</p>
+    <label class="full">Date<input type="date" name="d" value="${esc(t.d || today())}" max="${today()}"></label>
+    <div class="full te-score"><div class="te-score-h"><span>Score</span><b id="teN">${sc > 0 ? fmtScore(sc) : '–'}</b><small id="teW">${sc > 0 ? scoreWord(sc) : 'No score'}</small></div>
+      <input type="range" class="rng" name="score" min="0" max="10" step="0.5" value="${sc}" style="--p:${sc * 10}%"></div>
+    <label class="full">Readiness<select name="ready"><option value="">Not set</option>${READY.map(r => `<option ${t.ready === r ? 'selected' : ''}>${esc(r)}</option>`).join('')}</select></label>
+    <label class="full">Notes<textarea name="notes" rows="4" placeholder="What you thought">${esc(t.notes || '')}</textarea></label>
+    <div class="form-acts full"><button class="btn wide">Save changes</button></div></form>`, 'form-sheet')
+  const f = el.querySelector('#tef'), r = f.score
+  r.addEventListener('input', () => { const v = +r.value; r.style.setProperty('--p', v * 10 + '%'); el.querySelector('#teN').textContent = v > 0 ? fmtScore(v) : '–'; el.querySelector('#teW').textContent = v > 0 ? scoreWord(v) : 'No score' })
+  f.addEventListener('submit', e => {
+    e.preventDefault()
+    const x = W(wid), cur = findTasting(x, id); if (!cur) return closeSheet()
+    // keep the id it had, so other devices recognise it as the same tasting
+    const i = x.tastings.indexOf(cur)
+    x.tastings[i] = { ...cur, id, d: f.d.value || cur.d, score: +r.value, ready: f.ready.value || undefined, notes: f.notes.value.trim(), e: Date.now() }
+    x.tastings.sort((a, b) => String(a.d).localeCompare(String(b.d)))
+    const last = x.tastings[x.tastings.length - 1]
+    x.lastDrunk = last.d
+    if (last === x.tastings[i] || tid(last) === id) { if (+r.value > 0) x.rating = +r.value; if (f.notes.value.trim()) x.notes = f.notes.value.trim() }
+    x.u = Date.now(); commit(); closeSheet(); refreshDetail(); render(); toast('Tasting saved ✓')
+  })
 }
 function wireRegion(el, w) { const b = el.querySelector('[data-regmap]'); if (b) mountRegionMap(b, w) }
 
@@ -497,7 +564,7 @@ function tastingSession(id) {
       x.consumed = (x.consumed || 0) + 1
       if (!x.lastDrunk || st.d >= x.lastDrunk) x.lastDrunk = st.d
       x.openedAt = Date.now()
-      x.tastings = [...(x.tastings || []), { d: st.d, hue: st.hue, depth: st.depth, nose: st.nose, dev: st.dev, aromas: [...st.aromas],
+      x.tastings = [...(x.tastings || []), { id: 't' + uid().slice(1), d: st.d, hue: st.hue, depth: st.depth, nose: st.nose, dev: st.dev, aromas: [...st.aromas],
         sweet: st.sweet, acidity: st.acidity, tannin: red ? st.tannin : undefined, feel: red && st.feel ? st.feel : undefined, alcohol: st.alcohol,
         body: st.body, mousse: fizz ? st.mousse : undefined, finish: st.finish, ready: st.ready || undefined, score: st.score, notes: st.notes, where: st.from === 'My cellar' ? 'fridge' : 'out', v: 2 }]
       if (st.score > 0) x.rating = st.score
@@ -1017,6 +1084,9 @@ document.addEventListener('click', e => {
   if (act === 'clear') { FKEYS.forEach(([k]) => { ui[k] = '' }); ui.type = ''; ui.q = ''; ui.group = ''; closeAll(); return render() }
   if (act === 'logout') { closeAll(); if (!DEMO) { fetch('/api/auth', { method: 'DELETE', credentials: 'same-origin' }).catch(() => {}); clearLocal(); try { localStorage.removeItem(AI_KEY); localStorage.removeItem(AI_SHARED) } catch { } } user = null; return pinView('enter') }
   if (act === 'pinchange') return pinChangeSheet()
+  const te = t.closest('[data-tedit]'), td = t.closest('[data-tdel]'), wid = t.closest('.detail-sheet')?.dataset.id
+  if (te && wid) return editTasting(wid, te.dataset.tedit)
+  if (td && wid) { ask('Remove this tasting?', 'If the bottle came from your cellar, it goes back in.', 'Remove').then(ok => { if (ok) removeTasting(wid, td.dataset.tdel); else td.closest('.tsw')?.classList.remove('open') }); return }
   if (act === 'notme' || act === 'havepin') { joinTok = ''; askName = true; history.replaceState(null, '', location.pathname); return pinView('enter') }
   if (act === 'invite') return inviteSheet()
 })

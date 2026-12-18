@@ -5,7 +5,7 @@ import {
 } from './wine.js'
 import { REG, CEN, mapSvg, inMap } from './map.js'
 import { I } from './icons.js'
-import { labelUrl, labelBust, DEMO } from './store.js'
+import { labelUrl, labelBust, DEMO, tid } from './store.js'
 const labelSrc = id => DEMO ? labelUrl(id) : `${labelUrl(id)}?v=${labelBust(id)}`
 // If our saved copy can't load, try the original link once, then show the empty frame.
 const NOPIC = `onerror="if(this.dataset.alt){this.src=this.dataset.alt;this.removeAttribute('data-alt')}else this.replaceWith(Object.assign(document.createElement('span'),{className:'pic-miss'}))"`
@@ -578,11 +578,12 @@ export function detailView(w, doc, writing = false, finding = false) {
       ${k.t || k.p || k.s || k.c ? `<div class="card palate"><div class="card-h">For your palate</div>${k.t ? `<p class="p">${esc(k.t)}</p>` : ''}
         ${k.p || k.s || k.c ? `<dl class="tips">${[['Pair with', k.p], ['Serve', k.s], ['In your cellar', k.c]].filter(x => x[1]).map(([a, b]) => `<div><dt>${a}</dt><dd>${esc(b)}</dd></div>`).join('')}</dl>` : ''}</div>` : ''}
       <div class="card facts">${facts.map(([a, b]) => `<div><span>${a}</span><b>${esc(b)}</b></div>`).join('')}</div>
-      ${(w.tastings || []).length ? `<div class="card"><div class="card-h">Your tastings</div>
-        ${[...w.tastings].reverse().map(t => `<div class="trow"><div><b>${fmtDate(t.d)}</b>${t.score > 0 ? `<span class="lscore sm">${fmtScore(t.score)}</span>` : ''}</div>
+      ${(w.tastings || []).length ? `<div class="card"><div class="card-h">Your tastings<small class="tsw-hint">Swipe to edit or remove</small></div>
+        ${[...w.tastings].reverse().map(t => `<div class="tsw" data-tsw="${esc(tid(t))}"><div class="tsw-acts"><button data-tedit="${esc(tid(t))}">${I.edit}<span>Edit</span></button><button class="del" data-tdel="${esc(tid(t))}">${I.close}<span>Remove</span></button></div>
+          <div class="trow"><div><b>${fmtDate(t.d)}</b>${t.score > 0 ? `<span class="lscore sm">${fmtScore(t.score)}</span>` : ''}</div>
           <small class="t-line">${esc(tastingLine(t))}</small>
-          ${t.aromas?.length ? `<small>${esc(t.aromas.join(', '))}</small>` : ''}${t.ready ? `<small class="t-ready">${esc(t.ready)}</small>` : ''}
-          ${t.notes ? `<p>“${esc(t.notes)}”</p>` : ''}</div>`).join('')}</div>` : ''}
+          ${t.aromas?.length ? `<small>${esc(t.aromas.join(', '))}</small>` : ''}${t.ready ? `<small class="t-ready">${esc(t.ready)}</small>` : ''}${t.where === 'out' ? '<small class="t-ready">Not from my cellar</small>' : ''}
+          ${t.notes ? `<p>“${esc(t.notes)}”</p>` : ''}</div></div>`).join('')}</div>` : ''}
       ${k.m ? `<section class="maker"><div class="eyebrow spaced">The winemaker</div><h2 class="serif">${esc(w.producer || H.title)}</h2><p class="p">${esc(k.m)}</p>${/^https:\/\/[^\s"<>]+$/.test(k.w || '') ? `<a class="link-out" href="${esc(k.w)}" target="_blank" rel="noopener">Visit the winery</a>` : ''}</section>`
         : writing ? `<p class="writing">Looking up the winemaker…</p>` : w.noteErr ? `<p class="note-err">The notes could not be written just now.<small>${esc(w.noteErr)}</small><button class="link" data-renotes="${esc(w.id)}">Try again</button></p>` : ''}
       ${w.region || w.country ? `<section class="region-card"><div class="eyebrow spaced">The region</div>

@@ -152,7 +152,7 @@ export function softImages(root) {
 // ---------- swipe a panel down to close it ----------
 export function swipeToClose(sheet, close) {
   let y0 = null, dy = 0, h = 0
-  sheet.addEventListener('touchstart', e => { if (sheet.scrollTop > 0 || e.touches.length > 1 || e.target.closest('input,textarea,select,.hscroll,.rng,.vgrid')) return; y0 = e.touches[0].clientY; dy = 0; h = sheet.offsetHeight }, { passive: true })
+  sheet.addEventListener('touchstart', e => { if (sheet.scrollTop > 0 || e.touches.length > 1 || e.target.closest('input,textarea,select,.hscroll,.rng,.vgrid,.tsw')) return; y0 = e.touches[0].clientY; dy = 0; h = sheet.offsetHeight }, { passive: true })
   sheet.addEventListener('touchmove', e => {
     if (y0 == null) return
     dy = Math.max(0, e.touches[0].clientY - y0)

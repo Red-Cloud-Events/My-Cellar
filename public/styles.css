@@ -1030,3 +1030,18 @@ svg:has(.rg.on) .rg:not(.on) { opacity: .4 }
 .invite-card .cover-hi { animation: none; opacity: .85 }
 .invite-card .lockup.one b { font-size: 54px }
 .invite-card p { margin: 0; max-width: 280px; font: italic 400 15.5px/1.5 var(--text); color: rgba(245, 245, 238, .88) }
+
+/* ---------- Swipe a tasting to edit or remove ---------- */
+.tsw-hint { float: right; font: italic 400 13px var(--text); letter-spacing: 0; text-transform: none; color: var(--mute); opacity: .8 }
+.tsw { position: relative; overflow: hidden; border-top: 1px solid var(--line) }
+.tsw .trow { position: relative; z-index: 1; border-top: 0; background: var(--cream); touch-action: pan-y; transition: transform 300ms var(--ease-silk); user-select: none; -webkit-user-select: none }
+.tsw.open .trow { transform: translateX(-156px) }
+.tsw-acts { position: absolute; top: 0; right: 0; bottom: 0; width: 156px; display: flex }
+.tsw-acts button { flex: 1; border: 0; display: grid; place-content: center; justify-items: center; gap: 6px; background: var(--sage); color: var(--cream); font: 400 11px var(--mono); letter-spacing: .12em; text-transform: uppercase; cursor: pointer }
+.tsw-acts button.del { background: #8C4A3B }
+.tsw-acts svg { width: 18px; height: 18px }
+.te-score { display: grid; gap: 12px }
+.te-score-h { display: flex; align-items: baseline; gap: 10px }
+.te-score-h span { font: 400 11.5px var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--mute); flex: 1 }
+.te-score-h b { font: 400 34px var(--serif) }
+.te-score-h small { font: italic 400 15px var(--text); color: var(--mute) }

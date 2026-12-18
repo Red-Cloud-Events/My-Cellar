@@ -68,6 +68,8 @@ export function clearLocal() {
 //   and a photo stays unless it was removed on purpose.
 const BG = ['know', 'knowPrev', 'knowRedo', 'noteErr', 'img', 'label', 'pic', 'picTry', 'picOff', 'keepTry', 'bu']
 const tkey = t => [t.d, t.score, t.notes, t.hue, (t.aromas || []).join('/')].join('|')
+// A tasting's id. Older tastings have none: theirs comes from their contents, so every device works out the same one.
+export const tid = t => t.id || 't' + [...tkey(t)].reduce((h, c) => (h * 33 + c.charCodeAt(0)) >>> 0, 5381).toString(36)
 function keepExtras(win, other) {
   const w = { ...win }
   const bgFrom = (+other.bu || 0) > (+win.bu || 0) ? other : win
@@ -82,11 +84,23 @@ function keepExtras(win, other) {
     if (!w.know?.n && lose.know?.n) w.know = { ...(lose.know || {}), ...(w.know || {}), n: lose.know.n }
     else if (!w.know && lose.know) w.know = lose.know
   }
-  // tastings: keep every one from both copies
-  const seen = new Set((w.tastings || []).map(tkey)), extra = (other.tastings || []).filter(t => !seen.has(tkey(t)))
+  // tastings: keep every one from both copies, except ones removed on either device.
+  const tDel = new Set([...(win.tDel || []), ...(other.tDel || [])])
+  const gone = t => tDel.has(tid(t))
+  if (tDel.size) {
+    w.tDel = [...tDel].slice(-200)
+    // removed on the other device after this copy was saved: give the bottle back here too
+    ;(w.tastings || []).filter(t => gone(t) && !(win.tDel || []).includes(tid(t))).forEach(t => { w.consumed = Math.max(0, (+w.consumed || 0) - 1); if (t.where === 'fridge') w.qty = (+w.qty || 0) + 1 })
+    w.tastings = (w.tastings || []).filter(t => !gone(t))
+  }
+  const tk = tid
+  // the same tasting edited on both: the newest edit wins
+  const om = new Map((other.tastings || []).map(t => [tid(t), t]))
+  if (w.tastings) w.tastings = w.tastings.map(t => { const o = om.get(tid(t)); return o && (+o.e || 0) > (+t.e || 0) ? o : t })
+  const seen = new Set((w.tastings || []).map(tk)), extra = (other.tastings || []).filter(t => !gone(t) && !seen.has(tk(t)))
   if (extra.length) {
     w.tastings = [...(w.tastings || []), ...extra].sort((a, b) => String(a.d).localeCompare(String(b.d)))
-    w.consumed = Math.max(+w.consumed || 0, +other.consumed || 0, w.tastings.length)
+    w.consumed = Math.max((+w.consumed || 0) + extra.length, w.tastings.length)
     const last = w.tastings[w.tastings.length - 1]
     if (last.d > (w.lastDrunk || '')) w.lastDrunk = last.d
     if (last.score > 0 && !(win.u > other.u && win.rating > 0)) w.rating = last.score
