@@ -175,7 +175,7 @@ function meBlock(doc, W, ui) {
   const st = me.style || plainStyle(W)
   return `<div class="me">
     ${now ? `<button class="now" data-open="${esc(now.id)}"><span class="now-pic pic-box">${pic(now)}</span>
-      <span class="now-t"><span class="now-k"><span class="eq"><i></i><i></i><i></i></span>Most recent bottle</span>
+      <span class="now-t"><span class="now-k"><svg class="swirl" viewBox="0 0 16 20" aria-hidden="true"><defs><clipPath id="swc"><path d="M3.2 2.2h9.6c.3 3.9-.6 7.6-4.8 8.1-4.2-.5-5.1-4.2-4.8-8.1z"/></clipPath></defs><g clip-path="url(#swc)"><path class="swirl-w" d="M-12 6.4c2 -1 4 1 6 0s4 -1 6 0 4 1 6 0 4 -1 6 0 4 1 6 0V12h-30z"/></g><path class="swirl-g" d="M3.2 2.2h9.6c.3 3.9-.6 7.6-4.8 8.1-4.2-.5-5.1-4.2-4.8-8.1zM8 10.3v6.4M5.2 17.6h5.6"/></svg>Most recent bottle</span>
       <b>${esc(now.name)}${now.vintage ? ' ' + now.vintage : ''}</b><small>${esc([now.producer, fmtDate(now.lastDrunk)].filter(Boolean).join(' · '))}</small></span>
       ${now.rating > 0 ? `<span class="lscore">${fmtScore(now.rating)}</span>` : ''}</button>` : ''}
     ${W.length ? `<div class="style-card"><span class="eyebrow">Your wine style</span><h3 class="serif">${esc(st.title)}</h3><p>${esc(st.text)}</p>${ui.styling ? '<small class="writing">Updating…</small>' : ''}</div>` : ''}
@@ -438,6 +438,47 @@ function bars(rows, fmt, colFn) {
   return rows.map(r => `<div class="bar"><span class="lbl">${flag(r.k) ? flag(r.k) + ' ' : ''}${esc(r.k)}</span><span class="track"><span class="fill" style="width:${Math.max(3, r.v / max * 100)}%;${colFn ? 'background:' + colFn(r.k) : ''}"></span></span><span class="v">${fmt(r)}</span></div>`).join('')
 }
 
+// "What you've had" in chapters: a busy month gets its own card, quiet months are put together,
+// so no card holds a single lonely bottle.
+const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+const MONTH = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
+function chaptersOf(log, enough = 4) {
+  const months = []
+  log.forEach(w => { const k = w.lastDrunk ? w.lastDrunk.slice(0, 7) : 'undated'; const last = months[months.length - 1]; if (last?.k === k) last.ws.push(w); else months.push({ k, ws: [w] }) })
+  const dated = months.filter(m => m.k !== 'undated'), out = []
+  let cur = null
+  for (const m of dated) {
+    if (!cur) cur = { from: m.k, to: m.k, ws: [] }
+    cur.from = m.k; cur.ws.push(...m.ws)
+    if (sum(cur.ws, nbOf) >= enough) { out.push(cur); cur = null }
+  }
+  // a short tail joins the chapter before it
+  if (cur) { if (out.length && sum(cur.ws, nbOf) < enough - 1) { const p = out[out.length - 1]; p.from = cur.from; p.ws.push(...cur.ws) } else out.push(cur) }
+  const label = c => {
+    const [y1, m1] = c.from.split('-').map(Number), [y2, m2] = c.to.split('-').map(Number)
+    if (c.from === c.to) return { title: MONTH[m2 - 1], year: String(y2) }
+    if (y1 === y2) return { title: `${MON[m1 - 1]} – ${MON[m2 - 1]}`, year: String(y2) }
+    return { title: `${MON[m1 - 1]} – ${MON[m2 - 1]}`, year: `${y1} – ${String(y2).slice(2)}` }
+  }
+  const undated = months.find(m => m.k === 'undated')
+  return [...out.map(c => ({ ...label(c), ws: c.ws })), ...(undated ? [{ title: 'Earlier', year: '', ws: undated.ws }] : [])]
+}
+// A few plain sentences about everything you've had.
+function hadSummary(W, bottles, topR, best) {
+  const dates = W.flatMap(w => [w.lastDrunk, ...(w.tastings || []).map(t => t.d)]).filter(Boolean).sort()
+  const since = dates[0] ? new Date(dates[0] + 'T12:00') : null
+  const sinceTxt = since ? ` since ${MONTH[since.getMonth()]}${since.getFullYear() !== new Date().getFullYear() ? ' ' + since.getFullYear() : ''}` : ''
+  const byType = {}, byCountry = {}
+  W.forEach(w => { byType[w.type] = (byType[w.type] || 0) + nbOf(w); if (w.country) byCountry[w.country] = (byCountry[w.country] || 0) + nbOf(w) })
+  const [tt, tn] = Object.entries(byType).sort((a, b) => b[1] - a[1])[0] || []
+  const [tc] = Object.entries(byCountry).sort((a, b) => b[1] - a[1])[0] || []
+  const kind = { Red: 'reds', White: 'whites', Rosé: 'rosés', Sparkling: 'sparkling wines', Dessert: 'dessert wines', Fortified: 'fortified wines', Orange: 'orange wines' }[tt] || 'wines'
+  const parts = [`<b>${plural(bottles, 'bottle')}</b>${sinceTxt}${tn / bottles >= .5 ? `, mostly ${kind}${tc ? ` from ${esc(tc)}` : ''}` : tc ? `, most of them from ${esc(tc)}` : ''}.`]
+  if (topR && topR.v > 1) parts.push(`${esc(topR.k)} comes up most often.`)
+  if (best) parts.push(`Your top score went to ${esc([best.producer, best.name].filter(Boolean).join(' ').trim() || best.name)}${best.vintage ? ' ' + best.vintage : ''}, ${/^(8|11|18)/.test(fmtScore(best.rating)) ? 'an' : 'a'} ${fmtScore(best.rating)}.`)
+  return parts.join(' ')
+}
+
 export function tastedView(doc, ui) {
   const W = doc.wines.filter(w => w.consumed > 0)
   if (!W.length) return `<section class="hero"><div class="hero-bar">${menuBtn}<span></span></div><h1 class="giant">Tasted</h1>
@@ -466,9 +507,8 @@ export function tastedView(doc, ui) {
 
   // log grouped by month of last drink
   const log = [...W].sort((a, b) => (b.lastDrunk || '').localeCompare(a.lastDrunk || ''))
-  const byMonth = {}
-  log.forEach(w => { const k = w.lastDrunk ? w.lastDrunk.slice(0, 7) : 'undated'; (byMonth[k] = byMonth[k] || []).push(w) })
-  const monthName = k => { if (k === 'undated') return 'Undated'; const [y, m] = k.split('-'); return `${['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][+m - 1]} ${y}` }
+  const chapters = chaptersOf(log)
+  const recap = hadSummary(W, bottles, topR, best)
 
   return `<section class="hero band tasted-hero">
     <div class="hero-bar">${menuBtn}<h1 class="title-center">Tasted</h1><span></span></div>
@@ -498,10 +538,11 @@ export function tastedView(doc, ui) {
     <div class="card"><div class="card-h">Your best-rated ${gk === 'country' ? 'countries' : gk + 's'}</div>${bars(loved, r => r.v.toFixed(1), gk === 'type' ? k => TCOL[k] : null)}</div>
     <div class="card"><div class="card-h">What you drink most</div>${bars(drank, r => r.v + ' btl', gk === 'type' ? k => TCOL[k] : null)}</div>
     <h2 class="sec serif">What you've had</h2>
-    <div class="hscroll mo-scroll">${Object.entries(byMonth).map(([k, ws]) => { const [m, y] = monthName(k).split(' '), n = sum(ws, nbOf), sc = ws.filter(w => w.rating > 0)
+    ${recap ? `<p class="had-recap">${recap}</p>` : ''}
+    <div class="hscroll mo-scroll">${chapters.map(({ title, year, ws }) => { const n = sum(ws, nbOf)
       return `<article class="mo-card">
-        <header class="mo-h"><span class="mo-m serif">${esc(m)}</span><span class="mo-y">${esc(y || '')}</span></header>
-        <div class="mo-sub">${plural(n, 'bottle')}${sc.length ? ' · avg ' + fmtScore(avg(sc.map(w => +w.rating))) : ''}</div>
+        <header class="mo-h"><span class="mo-m serif">${esc(title)}</span><span class="mo-y">${esc(year)}</span></header>
+        <div class="mo-sub">${plural(n, 'bottle')}</div>
         <div class="shelf">${ws.map(w => `<button class="sb" data-open="${esc(w.id)}"><span class="sb-pic pic-box">${w.label || w.img ? pic(w) : shelfIcon(w)}</span><em class="${w.rating > 0 ? '' : 'none'}">${w.rating > 0 ? fmtScore(w.rating) : '–'}</em><span class="sb-n">${esc(w.name)}</span></button>`).join('')}</div>
       </article>` }).join('')}</div>
   </section>`

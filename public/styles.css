@@ -1131,3 +1131,23 @@ body.pulling .screen, body.pulling .sheet.under { transition: none }
   body.locked .screen { transform: none; border-radius: 0 }
   .ask, .ask-box { animation: none }
 }
+
+/* ---------- Home: most recent bottle as a soft card, with a glass gently swirling ---------- */
+.me .now { background: #E3E6D9; border: 0; border-radius: 18px; padding: 14px 16px 14px 14px; margin: 4px 0 8px; box-shadow: var(--lift-1) }
+.me .now .now-pic { width: 52px; height: 72px; border-radius: 10px; background: rgba(255, 255, 255, .55) !important }
+.me .now .lscore { margin-right: 2px }
+.swirl { width: 13px; height: 16px; flex: none; overflow: visible }
+.swirl-g { fill: none; stroke: var(--sage); stroke-width: 1.1; stroke-linecap: round; stroke-linejoin: round }
+.swirl-w { fill: #7A2E3A; opacity: .85; animation: mc-swirl 3.2s ease-in-out infinite }
+@keyframes mc-swirl { 0%, 100% { transform: translateX(0) } 50% { transform: translateX(6px) } }
+
+/* ---------- Tasted: a few words on what you've had, and smoother cards ---------- */
+.had-recap { margin: -2px 0 18px; max-width: 520px; font: italic 400 16px/1.55 var(--text); color: var(--mute) }
+.had-recap b { font-style: normal; font-weight: 600; color: var(--ink) }
+.mo-scroll { gap: 14px; padding-top: 4px; padding-bottom: 22px; scroll-snap-type: x mandatory; -webkit-overflow-scrolling: touch }
+.mo-card { flex: 0 0 82%; border: 0; border-radius: 22px; padding: 20px 18px 12px; background: #ECEEE3; box-shadow: var(--lift-1); scroll-snap-stop: always }
+.mo-m { font-size: 28px }
+.mo-sub { margin: 6px 0 12px; color: var(--sage) }
+.mo-card .shelf { border-top: 1px solid rgba(67, 74, 56, .14) }
+.mo-card .sb-pic { background: rgba(255, 255, 255, .6) !important }
+@media (prefers-reduced-motion: reduce) { .swirl-w { animation: none } }
